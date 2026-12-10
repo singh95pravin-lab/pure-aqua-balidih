@@ -1,0 +1,18 @@
+{
+  "name": "pure-aqua-balidih",
+  "version": "1.0.0",
+  "description": "Pure Aqua — 20L RO Drinking Water Plant website for Balidih, Jharkhand (Owner: Jeeshan Ali).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node --check app.js && node --check server.js"
+  },
+  "keywords": [
+    "pure-aqua",
+    "balidih",
+    "ro-water",
+    "20l-water-jar"
+  ],
+  "author": "Jeeshan Ali",
+  "license": "MIT"
+}

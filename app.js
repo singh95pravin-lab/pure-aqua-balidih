@@ -245,6 +245,7 @@
   function init() {
     initHeroWaveTitle();
     initHeroCarousel();
+    initPlayableWaterDrop();
     setDefaultEventDate();
     setupRevealObserver();
     initScrollParallax();
@@ -495,6 +496,83 @@
       },
       { passive: true }
     );
+  }
+
+  // =========================================================================
+  // PLAYABLE HEADER WATER DROPLET (CHHEENTA / SPLASH INTERACTION)
+  // =========================================================================
+  function initPlayableWaterDrop() {
+    const dropToy = document.getElementById('brandDropToy');
+    if (!dropToy) return;
+
+    let lastHoverSplash = 0;
+
+    function triggerSplash(count = 14) {
+      const rect = dropToy.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+
+      dropToy.classList.remove('is-splashing');
+      void dropToy.offsetWidth;
+      dropToy.classList.add('is-splashing');
+
+      const ring = document.createElement('span');
+      ring.className = 'splash-ring';
+      dropToy.appendChild(ring);
+      setTimeout(() => {
+        if (ring.parentNode) ring.remove();
+      }, 680);
+
+      for (let i = 0; i < count; i += 1) {
+        const droplet = document.createElement('span');
+        droplet.className = 'splash-droplet';
+
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+        const speed = 42 + Math.random() * 72;
+        const tx = Math.cos(angle) * speed;
+        const ty = Math.sin(angle) * speed + 28; // natural downward gravity arc
+        const rotDeg = (Math.atan2(ty, tx) * 180) / Math.PI + 90;
+        const size = 6 + Math.random() * 6;
+        const dur = 520 + Math.random() * 280;
+
+        droplet.style.left = `${cx}px`;
+        droplet.style.top = `${cy}px`;
+        droplet.style.width = `${size}px`;
+        droplet.style.height = `${size * 1.35}px`;
+        droplet.style.setProperty('--tx', `${tx.toFixed(1)}px`);
+        droplet.style.setProperty('--ty', `${ty.toFixed(1)}px`);
+        droplet.style.setProperty('--rot', `${rotDeg.toFixed(0)}deg`);
+        droplet.style.setProperty('--dur', `${dur.toFixed(0)}ms`);
+        droplet.style.setProperty('--endScale', String((0.15 + Math.random() * 0.35).toFixed(2)));
+
+        document.body.appendChild(droplet);
+        setTimeout(() => {
+          if (droplet.parentNode) droplet.remove();
+        }, dur + 50);
+      }
+    }
+
+    dropToy.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      triggerSplash(16);
+    });
+
+    dropToy.addEventListener('pointerenter', () => {
+      const now = Date.now();
+      if (now - lastHoverSplash > 260) {
+        lastHoverSplash = now;
+        triggerSplash(11);
+      }
+    });
+
+    dropToy.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerSplash(16);
+      }
+    });
   }
 
   function initHeroCarousel() {

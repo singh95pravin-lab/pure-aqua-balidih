@@ -909,6 +909,12 @@
 
               <button type="submit" class="btn btn-primary btn-block">Submit Feedback &amp; Rating</button>
               <div class="form-feedback" id="feedbackFormStatus" role="status" aria-live="polite" hidden></div>
+              <div class="whatsapp-proof-box" id="feedbackWhatsappProofBox" hidden>
+                <p><strong>WhatsApp Alert:</strong> Agar WhatsApp automatically nahi khula toh yahan tap karke Jeeshan Ali ko bhejein:</p>
+                <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-block" id="feedbackWhatsappSendBtn">
+                  💬 Send Feedback on WhatsApp
+                </a>
+              </div>
             </form>
           </div>
 
@@ -1044,7 +1050,8 @@
       </div>
 
       <div class="owner-master-key-box">
-        👑 <strong>Owner Master Khata Access:</strong> Master ID: <code>PUREAQUA-MASTER</code> • Master PIN: <code>8074</code> (Private — sirf aapke liye)
+        👑 <strong>Owner Master Khata Access:</strong> Master ID: <code>PUREAQUA-MASTER</code> • Master PIN: <code>8074</code> (Private — sirf aapke liye)<br/>
+        📲 <strong>Silent Background WhatsApp Alerts (+91 97980 93596):</strong> Customer submit karte hi WhatsApp auto-open hota hai. Bina customer click kiye silent background alert ke liye Vercel → Settings → Environment Variables mein <code>CALLMEBOT_APIKEY</code> add karein.
       </div>
 
       <div class="khata-table-wrap">

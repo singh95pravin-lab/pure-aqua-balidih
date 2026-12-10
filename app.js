@@ -1528,7 +1528,25 @@
       pushNewOrder(orderDraft);
 
       const waUrl = buildWhatsappOrderUrl(orderDraft);
-      const confirmationMsg = `Order Received! (${orderDraft.id}) Status: Pending Call Confirmation. Our Pure Aqua team will call/WhatsApp you shortly to confirm before dispatch.`;
+      const confirmationMsg = `Order Received! (${orderDraft.id}) Status: Pending Call Confirmation. Opening WhatsApp to alert Jeeshan Ali (+91 97980 93596) — please tap Send if it opens, and our Pure Aqua team will call you shortly.`;
+
+      // 1. Trigger Vercel background WhatsApp notification (/api/notify-owner)
+      notifyOwnerBackend('order', orderDraft).then((res) => {
+        if (res && res.backgroundSent) {
+          const targetBox = sourceForm === 'daily' ? dailyFormFeedback : eventFormFeedback;
+          showFeedback(
+            targetBox,
+            `✅ Order Received (${orderDraft.id}) & Instant WhatsApp Alert Sent to Jeeshan Ali (+91 97980 93596)! Status: Pending Call Confirmation.`
+          );
+        }
+      });
+
+      // 2. Immediately launch customer WhatsApp pre-filled to +91 97980 93596
+      try {
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      } catch (_) {
+        // Fallback button remains visible below
+      }
 
       if (sourceForm === 'daily') {
         showFeedback(dailyFormFeedback, confirmationMsg);
@@ -1757,7 +1775,25 @@
       renderFeedbacks();
       form.reset();
       paintStars(5);
-      showFeedback(feedbackStatus, `🙏 Dhanyavaad ${name}! Aapka ${entry.rating}★ feedback Jeeshan Ali (Pure Aqua) tak pahunch gaya.`);
+      showFeedback(feedbackStatus, `🙏 Dhanyavaad ${name}! Aapka ${entry.rating}★ feedback Jeeshan Ali (+91 97980 93596) ko WhatsApp alert ke saath bhej diya gaya.`);
+
+      const fbWaText = encodeURIComponent(
+        `⭐ *Pure Aqua Balidih — New Customer Feedback*\nRating: ${entry.rating}/5\nName: ${entry.name}\nArea: ${entry.colony}\nService: ${entry.service}\nReview: "${entry.message}"`
+      );
+      const fbWaUrl = `https://wa.me/${OWNER_WHATSAPP}?text=${fbWaText}`;
+      const fbWaBox = document.getElementById('feedbackWhatsappProofBox');
+      const fbWaBtn = document.getElementById('feedbackWhatsappSendBtn');
+      if (fbWaBox && fbWaBtn) {
+        fbWaBtn.href = fbWaUrl;
+        fbWaBox.hidden = false;
+      }
+
+      notifyOwnerBackend('feedback', entry);
+      try {
+        window.open(fbWaUrl, '_blank', 'noopener,noreferrer');
+      } catch (_) {
+        // Fallback link remains visible
+      }
 
       const toast = document.createElement('div');
       toast.className = 'live-toast';
@@ -1776,6 +1812,20 @@
 
     paintStars(5);
     renderFeedbacks();
+  }
+
+  async function notifyOwnerBackend(type, payload) {
+    try {
+      const resp = await fetch('/api/notify-owner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, payload })
+      });
+      if (!resp.ok) return null;
+      return await resp.json();
+    } catch (_) {
+      return null;
+    }
   }
 
   function toggleModal(modal, backdrop, open) {

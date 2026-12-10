@@ -3,38 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pure Aqua | 20L RO Drinking Water Plant — Balidih, Jharkhand</title>
-  <meta name="description" content="Pure Aqua — Har Boond Mein Shuddhata. Trusted 20-liter RO drinking water jar plant in Balidih, Jharkhand. ₹10 Self-Pickup Refill, ₹20 Home Delivery via Tempo, & 200+ Shaadi/Event Bulk Jars." />
+  <title>Pure Aqua Balidih | Saaf Paani, Sahi Daam — 20L RO Water</title>
+  <meta name="description" content="Saaf Paani, Sahi Daam — Pure Aqua Balidih ka Naam! ₹10 Plant Self-Pickup, ₹20 Ghar Pe Delivery, aur Party/Function Bulk Order (100+ jars pe 10% OFF). Aaj ka TDS: 78." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Righteous&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=20261210o" />
 </head>
 <body>
-  <!-- Live Purity Ticker -->
-  <div class="purity-ticker" role="region" aria-label="Live Water Purity Status">
-    <div class="ticker-inner">
-      <div class="ticker-track">
-        <span class="ticker-item">
-          <span class="live-dot" aria-hidden="true"></span>
-          <strong>Today's Water TDS: 80 ppm | pH: 7.4 | 100% Hygienic &amp; Lab Tested</strong>
-        </span>
-        <span class="ticker-sep" aria-hidden="true">•</span>
-        <span class="ticker-item">Pure Aqua Plant, Balidih — Self-Pickup Open Morning to 11:00 PM (₹10/jar)</span>
-        <span class="ticker-sep" aria-hidden="true">•</span>
-        <span class="ticker-item">Late-Night Emergency (50+ Jars) After 11 PM via Call + UPI Advance</span>
-        <span class="ticker-sep" aria-hidden="true">•</span>
-        <span class="ticker-item" aria-hidden="true">
-          <span class="live-dot"></span>
-          <strong>Today's Water TDS: 80 ppm | pH: 7.4 | 100% Hygienic &amp; Lab Tested</strong>
-        </span>
-      </div>
+  <!-- Sleek Live Tempo Status Strip (Auto IST Clock + Firebase Live Control) -->
+  <div class="tempo-status-strip" id="tempoStatusStrip" role="region" aria-label="Live Tempo Status">
+    <div class="container tempo-strip-inner">
+      <span class="live-radar-dot" id="tempoRadarDot" aria-hidden="true"></span>
+      <span id="tempoStatusText">Rozana Tempo: Subah 7:00–11:00 AM &amp; Shaam 4:00–8:00 PM • Call karein</span>
     </div>
   </div>
 
-  <!-- Sticky Navigation Header -->
+  <!-- Clean Sticky Header with Water Bubbles & Playable Drop -->
   <header class="site-header" id="top">
-    <!-- Water Purity Bubbles (Confined Strictly Inside Navbar) -->
     <div class="nav-bubbles-layer" aria-hidden="true">
       <span class="nav-bubble b1"></span>
       <span class="nav-bubble b2"></span>
@@ -44,13 +30,11 @@
       <span class="nav-bubble b6"></span>
       <span class="nav-bubble b7"></span>
       <span class="nav-bubble b8"></span>
-      <span class="nav-bubble b9"></span>
-      <span class="nav-bubble b10"></span>
     </div>
 
     <div class="container header-inner">
-      <a href="#top" class="brand" aria-label="Pure Aqua Home">
-        <span class="brand-drop" id="brandDropToy" role="button" tabindex="0" title="Tap or hover to splash water!" aria-label="Play with Pure Aqua water drop">
+      <a href="#top" class="brand" aria-label="Pure Aqua Balidih Home">
+        <span class="brand-drop" id="brandDropToy" role="button" tabindex="0" title="Touch ya click karke paani ka chheenta dekhein!" aria-label="Pure Aqua playable water drop">
           <svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <radialGradient id="dropBodyGrad" cx="38%" cy="32%" r="68%">
@@ -65,993 +49,867 @@
               </linearGradient>
               <linearGradient id="dropShineGrad" x1="14" y1="14" x2="20" y2="30" gradientUnits="userSpaceOnUse">
                 <stop stop-color="#FFFFFF" stop-opacity="0.95" />
-                <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
+                <stop stop-color="#FFFFFF" stop-opacity="0" />
               </linearGradient>
             </defs>
             <path d="M22 3.5C22 3.5 8.5 19.2 8.5 27.2C8.5 34.545 14.544 40.5 22 40.5C29.456 40.5 35.5 34.545 35.5 27.2C35.5 19.2 22 3.5 22 3.5Z" fill="url(#dropBodyGrad)" stroke="url(#dropRimGrad)" stroke-width="1.4" />
             <ellipse cx="17" cy="23.5" rx="3.2" ry="6.2" transform="rotate(-18 17 23.5)" fill="url(#dropShineGrad)" />
             <circle cx="15.5" cy="17.2" r="1.4" fill="#FFFFFF" opacity="0.92" />
             <path d="M16.5 33.5C18.2 35.4 20.6 36.4 23.2 36.2" stroke="#BAE6FD" stroke-width="1.8" stroke-linecap="round" opacity="0.85" />
-            <circle cx="27" cy="28" r="1.6" fill="#E0F2FE" opacity="0.55" />
-            <circle cx="25" cy="23.5" r="0.9" fill="#FFFFFF" opacity="0.7" />
           </svg>
         </span>
         <span class="brand-text">
-          <span class="brand-name">Pure Aqua</span>
-          <span class="brand-loc">Balidih, Jharkhand</span>
+          <span class="brand-name brand-light-wave" aria-label="Pure Aqua">
+            <span class="brand-char brand-c-pure" style="--char-i:0">P</span><span class="brand-char brand-c-pure" style="--char-i:1">u</span><span class="brand-char brand-c-pure" style="--char-i:2">r</span><span class="brand-char brand-c-pure" style="--char-i:3">e</span><span class="brand-char-gap" aria-hidden="true"> </span><span class="brand-char brand-c-aqua" style="--char-i:4">A</span><span class="brand-char brand-c-aqua" style="--char-i:5">q</span><span class="brand-char brand-c-aqua" style="--char-i:6">u</span><span class="brand-char brand-c-aqua" style="--char-i:7">a</span>
+            <span class="brand-water-underline" aria-hidden="true"></span>
+          </span>
         </span>
       </a>
 
       <nav class="desktop-nav" id="desktopNav" aria-label="Primary Navigation">
         <span class="nav-liquid-bubble" id="navLiquidBubble" aria-hidden="true"></span>
-        <a href="#events-showcase">Events &amp; Trust</a>
-        <a href="#daily-booking">₹20 Tempo Delivery</a>
-        <a href="#bulk-booking">Shaadi &amp; Bulk</a>
-        <a href="#purity-pipeline">5-Step Purity</a>
+        <a href="#rates" class="nav-link active" data-section="rates">Rates</a>
+        <a href="#order" class="nav-link" data-section="order">Order Karein</a>
+        <a href="#bulk-calculator" class="nav-link" data-section="bulk-calculator">Bulk Order</a>
+        <a href="#tempo-route" class="nav-link" data-section="tempo-route">Tempo Timing</a>
+        <a href="#footer-contact" class="nav-link" data-section="footer-contact">Pata &amp; Call</a>
       </nav>
 
       <div class="header-actions">
-        <button type="button" class="btn-owner-alert" id="openOwnerDashboardBtn" aria-label="Open Owner Order Alerts & Digital Khata">
-          <span class="bell-icon" aria-hidden="true">🔔</span>
-          <span class="owner-btn-label">Owner Alerts</span>
-          <span class="alert-badge" id="pendingAlertCount">0</span>
-        </button>
-        <a href="#daily-booking" class="btn btn-primary btn-sm hide-xs">Book Jar</a>
-        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu" aria-expanded="false">
+        <a href="tel:+919798093596" class="btn btn-outline btn-sm hide-xs btn-header-phone">📞 +91 9798093596</a>
+        <a href="#order" class="btn btn-primary btn-sm hide-xs">Order Karein</a>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu Kholein" aria-expanded="false">
           <span></span><span></span><span></span>
         </button>
       </div>
     </div>
 
-    <!-- Mobile Nav Drawer -->
+    <!-- Mobile Navigation Drawer -->
     <div class="mobile-nav" id="mobileNav" hidden>
-      <a href="#events-showcase">Events &amp; Trust</a>
-      <a href="#daily-booking">Daily 20L Booking</a>
-      <a href="#bulk-booking">Shaadi &amp; Bulk Booking</a>
-      <a href="#purity-pipeline">5-Step Purity &amp; Lab Report</a>
-      <button type="button" class="mobile-owner-link" id="mobileOpenOwnerBtn">Owner Order Alerts &amp; Digital Khata</button>
+      <a href="#rates">Rates (₹10 / ₹20 / Bulk)</a>
+      <a href="#order">Ghar Delivery Order</a>
+      <a href="#bulk-calculator">Bulk Order Calculator (10% OFF)</a>
+      <a href="#tempo-route">Balidih Tempo Timing</a>
+      <a href="#footer-contact">Plant Pata &amp; Phone</a>
     </div>
   </header>
 
   <main>
-    <!-- 1. HERO SECTION & DUAL-PRICING HIGHLIGHT -->
-    <section class="hero-section">
-      <div class="hero-bg-orbs" aria-hidden="true">
-        <span class="orb orb-1"></span>
-        <span class="orb orb-2"></span>
-        <span class="orb orb-3"></span>
+    <!-- HERO SECTION & AUTO-SLIDING PRODUCT CAROUSEL -->
+    <section class="hero-section" id="rates">
+      <!-- 12 Visible Glossy Floating Water Bubbles -->
+      <div class="hero-bubbles-layer" aria-hidden="true">
+        <span class="hero-bubble hb1"></span>
+        <span class="hero-bubble hb2"></span>
+        <span class="hero-bubble hb3"></span>
+        <span class="hero-bubble hb4"></span>
+        <span class="hero-bubble hb5"></span>
+        <span class="hero-bubble hb6"></span>
+        <span class="hero-bubble hb7"></span>
+        <span class="hero-bubble hb8"></span>
+        <span class="hero-bubble hb9"></span>
+        <span class="hero-bubble hb10"></span>
+        <span class="hero-bubble hb11"></span>
+        <span class="hero-bubble hb12"></span>
       </div>
 
-      <div class="container hero-grid">
-        <div class="hero-content reveal">
-          <div class="hero-location-pill">
-            <span class="pin-dot" aria-hidden="true"></span>
-            <span>Pure Aqua Plant • Balidih, Jharkhand</span>
-          </div>
-
-          <h1 class="hero-title" id="heroWaveTitle">
-            Har Boond Mein <span class="text-aqua">Shuddhata</span> — Pure RO Water at Your Doorstep or Plant
-          </h1>
-
-          <p class="hero-subtitle">
-            Balidih ka sabse hygienic 20L RO drinking water plant. Apna jar lekar plant aayein (₹10/jar — no booking needed) ya Tempo chhoot jaane par ghar baithe ₹20/jar Home Delivery mangwayein!
-          </p>
-
-          <!-- Compact Dual-Pricing Cards -->
-          <div class="pricing-highlight-grid pricing-compact" aria-label="20L Water Jar Plans">
-            <div class="price-card price-card-compact price-card-walkin">
-              <div class="price-card-top">
-                <span class="plan-tag">Walk-In • No Booking Needed</span>
-                <span class="plan-price price-sm">₹10<span>/ jar</span></span>
-              </div>
-              <h3>Self-Pickup at Plant</h3>
-              <p>Apna jar lekar seedhe Plant aayein (Morning – 11:00 PM). <strong>Koi booking nahi chahiye!</strong></p>
-              <span class="plan-static-note">✓ Direct Plant Counter Only</span>
+      <div class="container hero-container">
+        <div class="hero-top-grid">
+          <div class="hero-header hero-left-col">
+            <div class="trust-badge">
+              <span id="heroTdsText">💧 Aaj ka TDS: 78 (Meetha Paani) • UV Pure • Sealed Jar</span>
+              <button type="button" class="trust-lab-link" id="openLabReportBtn">Lab Report</button>
             </div>
 
-            <div class="price-card price-card-compact price-card-delivery" data-select-mode="delivery" role="button" tabindex="0">
-              <div class="price-card-top">
-                <span class="plan-tag tag-popular">Tempo Home Delivery</span>
-                <span class="plan-price price-sm">₹20<span>/ jar</span></span>
-              </div>
-              <h3>Doorstep Tempo Delivery</h3>
-              <p>Tempo chhoot gaya ya aaj jar chahiye? Naam &amp; Address daal kar ghar mangwayein.</p>
-              <span class="plan-action-hint">Click to Book ₹20 Delivery →</span>
+            <div class="slogan-bounce-badge">
+              <h1 class="hero-slogan-text">Saaf Paani, Sahi Daam — Pure Aqua Balidih ka Naam!</h1>
+            </div>
+
+            <div class="dashed-location-badge">
+              📍 Currently Serving in Balidih &amp; Nearby Areas
+            </div>
+
+            <p class="hero-sub">
+              Balidih ke ghar, dukaan aur har tarah ke party-function ke liye rozana fresh aur thanda 20L RO jar — seedhe plant se bharwayein ya Tempo se ghar mangwayein.
+            </p>
+
+            <!-- Prominent Pill-Shaped Hero CTAs -->
+            <div class="hero-cta-row">
+              <a href="tel:+919798093596" class="btn-pill btn-pill-call">
+                📞 ORDER ON CALL
+              </a>
+              <a href="#order" class="btn-pill btn-pill-order" id="heroOrderNowBtn">
+                💧 ORDER NOW
+              </a>
             </div>
           </div>
 
-          <!-- Special Late-Night Emergency Badge -->
-          <a href="#emergency-card" class="emergency-pill">
-            <span class="pulse-ring" aria-hidden="true">🚨</span>
-            <span>Late-Night Emergency Bulk Delivery (50+ Jars) Available After 11 PM via Phone + Advance Payment</span>
-          </a>
-
-          <!-- Main CTA Buttons -->
-          <div class="hero-ctas">
-            <a href="#daily-booking" class="btn btn-primary btn-lg">
-              <span>Book 20L Jar Now</span>
-              <span aria-hidden="true">💧</span>
-            </a>
-            <a href="#bulk-booking" class="btn btn-outline-light btn-lg">
-              <span>Shaadi / Event Bulk Booking (200+ Jars)</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- 5-Card Layered Folder-Peek Auto-Rotating Showcase -->
-        <div class="hero-visual reveal">
-          <div class="hero-folder-stage glass-dark" id="heroCarousel">
-            <div class="folder-deck" id="heroFolderDeck" aria-label="Pure Aqua 5-Photo Rotating Folder Showcase">
-              <figure class="deck-card pos-center" data-deck-index="0">
-                <img src="assets/hero-plant.jpg" alt="Pure Aqua hygienic RO water plant in Balidih" />
-                <figcaption class="slide-caption">💧 Pure Aqua Plant • Balidih</figcaption>
-              </figure>
-              <figure class="deck-card pos-tr" data-deck-index="1">
-                <img src="assets/event-wedding.jpg" alt="Shaadi and reception 20L jar bulk supply" />
-                <figcaption class="slide-caption">💍 Shaadi &amp; Barat Bulk</figcaption>
-              </figure>
-              <figure class="deck-card pos-br" data-deck-index="2">
-                <img src="assets/event-festival.jpg" alt="Temple Bhandara and Durga Puja drinking water seva" />
-                <figcaption class="slide-caption">🛕 Mandir Bhandara Seva</figcaption>
-              </figure>
-              <figure class="deck-card pos-bl" data-deck-index="3">
-                <img src="assets/event-office.jpg" alt="Daily shop and office 20L water jar delivery" />
-                <figcaption class="slide-caption">🏢 Office &amp; Shop Tempo</figcaption>
-              </figure>
-              <figure class="deck-card pos-tl" data-deck-index="4">
-                <img src="assets/hero-chilled-jars.jpg" alt="Chilled 20-liter Pure Aqua jars loaded on Balidih Tempo" />
-                <figcaption class="slide-caption">❄️ Chilled Jars on Tempo</figcaption>
-              </figure>
-            </div>
-
-            <div class="deck-controls-bar">
-              <button type="button" class="carousel-nav" id="heroPrevSlide" aria-label="Previous card">‹</button>
-              <div class="carousel-dots" id="heroCarouselDots" aria-label="Deck pagination">
-                <button type="button" class="c-dot active" data-slide="0" aria-label="Card 1"></button>
-                <button type="button" class="c-dot" data-slide="1" aria-label="Card 2"></button>
-                <button type="button" class="c-dot" data-slide="2" aria-label="Card 3"></button>
-                <button type="button" class="c-dot" data-slide="3" aria-label="Card 4"></button>
-                <button type="button" class="c-dot" data-slide="4" aria-label="Card 5"></button>
+          <!-- Realistic Water Purification Video Clip Player -->
+          <div class="hero-video-col">
+            <div class="hero-video-card" id="purifyVideoCard">
+              <div class="video-top-overlay">
+                <span class="video-live-pill"><span class="v-dot"></span> Order → Delivery Live</span>
+                <button type="button" class="video-toggle-btn" id="purifyPlayToggleBtn" aria-label="Video Play ya Pause karein">⏸ Pause</button>
               </div>
-              <button type="button" class="carousel-nav" id="heroNextSlide" aria-label="Next card">›</button>
-            </div>
-
-            <div class="hero-floating-badge badge-top">
-              <span class="badge-icon">🧪</span>
-              <div>
-                <strong>TDS 80 ppm • pH 7.4</strong>
-                <small>100% Lab Tested Daily</small>
-              </div>
-            </div>
-            <div class="hero-floating-badge badge-bottom">
-              <span class="badge-icon">🔄</span>
-              <div>
-                <strong>5-Photo Live Folder</strong>
-                <small>Auto-Rotates Every 5 Sec</small>
+              <canvas id="purifyVideoCanvas" width="640" height="400" aria-label="Pure Aqua order to doorstep delivery clip"></canvas>
+              <div class="video-bottom-bar">
+                <div class="video-caption-text" id="purifyVideoCaption">1/5 • Customer Ne Order Place Kiya! 📲</div>
+                <div class="video-progress-track">
+                  <div class="video-progress-fill" id="purifyVideoProgress"></div>
+                </div>
               </div>
             </div>
           </div>
         </div>
+
+        <!-- 3 SEPARATE CLEAN FROSTED GLASS RATE CARDS (ALL VISIBLE AT ONCE) -->
+        <div class="rate-cards-grid" aria-label="Pure Aqua 20L Jar Plans">
+          <article class="rate-card rate-card-plant glass-product-card">
+            <div class="rate-top">
+              <span class="rate-chip chip-teal">🏭 Plant Pickup</span>
+              <div class="rate-price price-teal">₹10 <span>/ jar</span></div>
+            </div>
+            <div class="slide-product-row">
+              <img src="assets/hero-plant.jpg" alt="Pure Aqua Plant Counter Balidih" class="slide-thumb" loading="lazy" />
+              <div>
+                <h2 class="rate-title-teal">Plant se Khud Le Jayein</h2>
+                <p>Apna khali jar lekar subah 6 AM se raat 11 PM tak plant aayein. Koi booking nahi chahiye.</p>
+              </div>
+            </div>
+            <a href="#footer-contact" class="rate-action action-teal">Plant ka Pata Dekhein →</a>
+          </article>
+
+          <article class="rate-card rate-card-featured glass-product-card">
+            <div class="rate-top">
+              <span class="rate-chip chip-blue">🚚 Home Delivery</span>
+              <div class="rate-price price-blue">₹20 <span>/ jar</span></div>
+            </div>
+            <div class="slide-product-row">
+              <img src="assets/hero-chilled-jars.jpg" alt="20L Doorstep Tempo Delivery" class="slide-thumb" loading="lazy" />
+              <div>
+                <h2 class="rate-title-blue">Ghar Pe Delivery</h2>
+                <p>Tempo chhoot gaya ya aaj jar chahiye? 10 second mein form bharein, gaadi gate pe aayegi.</p>
+              </div>
+            </div>
+            <button type="button" class="rate-action rate-action-btn action-blue" data-pick-mode="delivery">Abhi Order Karein →</button>
+          </article>
+
+          <article class="rate-card rate-card-bulk glass-product-card">
+            <div class="rate-top">
+              <span class="rate-chip chip-indigo">🎉 10% OFF • Bulk Order</span>
+              <div class="rate-price price-indigo">₹18 <span>/ jar*</span></div>
+            </div>
+            <div class="slide-product-row">
+              <img src="assets/event-wedding.jpg" alt="Party aur Function Bulk Jars" class="slide-thumb" loading="lazy" />
+              <div>
+                <h2 class="rate-title-indigo">Party &amp; Function Bulk</h2>
+                <p>Party, Puja, Bhandara, Office ya kisi bhi Function ke liye 100+ Jars par automatic 10% OFF.</p>
+              </div>
+            </div>
+            <button type="button" class="rate-action rate-action-btn action-indigo" data-pick-mode="bulk">Bulk Booking Karein →</button>
+          </article>
+        </div>
+
+        <p class="rate-footnote">
+          *100 se kam bulk jars ka rate ₹20/jar rahega. Raat 11 PM ke baad emergency (50+ jars) ke liye seedhe <a href="tel:+919798093596">+91 9798093596</a> par call karein.
+        </p>
       </div>
 
-      <!-- Wave Divider -->
-      <div class="hero-wave" aria-hidden="true">
-        <svg viewBox="0 0 1440 80" preserveAspectRatio="none">
-          <path d="M0,32 C320,80 640,0 960,42 C1200,72 1360,36 1440,24 L1440,80 L0,80 Z" fill="#F4FAFF" />
+      <!-- Layered Animated Water Waves -->
+      <div class="hero-waves-wrap" aria-hidden="true">
+        <svg class="wave-layer wave-back" viewBox="0 0 2880 110" preserveAspectRatio="none">
+          <path d="M0,48 C240,5 480,92 720,48 C960,5 1200,92 1440,48 C1680,5 1920,92 2160,48 C2400,5 2640,92 2880,48 L2880,110 L0,110 Z" fill="rgba(56, 189, 248, 0.42)" />
+        </svg>
+        <svg class="wave-layer wave-mid" viewBox="0 0 2880 110" preserveAspectRatio="none">
+          <path d="M0,58 C240,95 480,18 720,58 C960,95 1200,18 1440,58 C1680,95 1920,18 2160,58 C2400,95 2640,18 2880,58 L2880,110 L0,110 Z" fill="rgba(125, 211, 252, 0.55)" />
+        </svg>
+        <svg class="wave-layer wave-front" viewBox="0 0 2880 110" preserveAspectRatio="none">
+          <path d="M0,66 C240,34 480,98 720,66 C960,34 1200,98 1440,66 C1680,34 1920,98 2160,66 C2400,34 2640,98 2880,66 L2880,110 L0,110 Z" fill="#e8f4fd" />
         </svg>
       </div>
     </section>
 
-    <!-- 2. SOCIAL PROOF & PAST SUCCESSFUL EVENTS SHOWCASE -->
-    <section class="section social-proof-section" id="events-showcase">
-      <div class="container">
-        <!-- Impact Stats Bar -->
-        <div class="stats-bar glass-light reveal" aria-label="Pure Aqua Impact Statistics">
-          <div class="stat-item">
-            <span class="stat-value">50,000+</span>
-            <span class="stat-label">Jars Delivered</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-value">150+</span>
-            <span class="stat-label">Shaadi &amp; Events Successfully Served</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-value">200+</span>
-            <span class="stat-label">Jars Always Ready in Stock</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-value">1,000+</span>
-            <span class="stat-label">Daily Families in Balidih</span>
-          </div>
+    <!-- MAIN HIGHLIGHT: COMPACT HINGLISH BOOKING SECTION -->
+    <section class="section booking-highlight-section" id="order">
+      <div class="container compact-container">
+        <div class="section-head reveal-on-scroll">
+          <span class="highlight-kicker">⚡ 10 Second Mein Order • Sabse Aasan Booking</span>
+          <h2 class="booking-wave-heading" id="bookingWaveTitle">Ghar Baithe Paani Mangwayein</h2>
+          <p>Naam, mobile aur area chunein — seedhe WhatsApp par order bhejein, Tempo aapke paas aa jayega.</p>
         </div>
 
-        <div class="section-header reveal">
-          <span class="section-eyebrow">Balidih Trust &amp; Real Local Stories</span>
-          <h2>Successful Events &amp; Local Promotions</h2>
-          <p>Balidih ki Shaadi, Mandir Bhandara aur daily dukaan-office supply — har jagah time par thanda aur shuddh Pure Aqua paani.</p>
-        </div>
-
-        <!-- Colorful Gallery Cards -->
-        <div class="events-gallery">
-          <article class="event-card event-theme-shaadi glass-light reveal">
-            <div class="event-photo-wrap">
-              <img src="assets/event-wedding.jpg" alt="Sharma Wedding water jar supply in Balidih" loading="lazy" />
-              <span class="event-count-badge badge-shaadi">✨ 180 Jars Supplied</span>
-            </div>
-            <div class="event-body">
-              <span class="event-type type-shaadi">💍 Shaadi &amp; Reception</span>
-              <h3 class="event-title-colorful title-shaadi">180 Jars Supplied – Sharma Ji Ki Shaadi, Balidih</h3>
-              <p class="testimonial-quote">"Barat aur raat ke khane mein thanda Pure Aqua paani bilkul kam nahi pada. Raat 11:30 PM par 30 extra jars maange toh 20 min mein Tempo pahunch gaya!"</p>
-              <div class="testimonial-author">
-                <strong>Rajeshwar Sharma</strong> • Balidih Main Road
-              </div>
-            </div>
-          </article>
-
-          <article class="event-card event-theme-festival glass-light reveal">
-            <div class="event-photo-wrap">
-              <img src="assets/event-festival.jpg" alt="Temple Bhandara and festival water stall in Balidih" loading="lazy" />
-              <span class="event-count-badge badge-festival">🪔 220 Jars Supplied</span>
-            </div>
-            <div class="event-body">
-              <span class="event-type type-festival">🛕 Temple &amp; Bhandara Seva</span>
-              <h3 class="event-title-colorful title-festival">220 Jars Supplied – Durga Puja &amp; Bhandara, Railway Colony</h3>
-              <p class="testimonial-quote">"Sealed tamper-proof caps aur bilkul saaf jars ki wajah se 3 din ke Puja Mahotsav mein hazaron bhakton ko shuddh paani mila."</p>
-              <div class="testimonial-author">
-                <strong>Puja Samiti Committee</strong> • Balidih Railway Colony
-              </div>
-            </div>
-          </article>
-
-          <article class="event-card event-theme-party glass-light reveal">
-            <div class="event-photo-wrap">
-              <img src="assets/hero-plant.jpg" alt="Community function water jar supply in Kurmidih" loading="lazy" />
-              <span class="event-count-badge badge-party">🎉 110 Jars Supplied</span>
-            </div>
-            <div class="event-body">
-              <span class="event-type type-party">🏡 Griha Pravesh &amp; Party</span>
-              <h3 class="event-title-colorful title-party">110 Jars Supplied – Griha Pravesh &amp; Tilak, Kurmidih</h3>
-              <p class="testimonial-quote">"80 ppm TDS ka taste ekdum meetha aur fresh hai. Zero leakage — driver bhaiya ne saare jars catering counter par achhe se laga diye."</p>
-              <div class="testimonial-author">
-                <strong>Sunita &amp; Manoj Verma</strong> • Kurmidih, Balidih
-              </div>
-            </div>
-          </article>
-
-          <article class="event-card event-theme-office glass-light reveal">
-            <div class="event-photo-wrap">
-              <img src="assets/event-office.jpg" alt="Office and shop daily water jar subscription in BIADA Balidih" loading="lazy" />
-              <span class="event-count-badge badge-office">🏢 45 Jars / Week</span>
-            </div>
-            <div class="event-body">
-              <span class="event-type type-office">🏪 Office &amp; Dukaan Supply</span>
-              <h3 class="event-title-colorful title-office">Daily Shop &amp; Office Supply – BIADA &amp; Station Road</h3>
-              <p class="testimonial-quote">"Aaj Chahiye / Skip Today system bahut badhiya hai — bina phone kiye morning Tempo time par dukaan khulne se pehle aa jaata hai."</p>
-              <div class="testimonial-author">
-                <strong>Ankit Hardware &amp; Motors</strong> • Balidih Industrial Area
-              </div>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. TEMPO HOME DELIVERY (WHEN TEMPO MISSED / AAJ CHAHIYE) -->
-    <section class="section daily-booking-section" id="daily-booking">
-      <div class="container">
-        <div class="section-header reveal">
-          <span class="section-eyebrow">Tempo Nikal Gaya? Book ₹20 Home Delivery</span>
-          <h2>Tempo Chhoot Gaya? <span class="text-aqua-dark">"Aaj Chahiye"</span> Abhi Book Karein!</h2>
-          <p>Hamara Tempo Balidih mein ghoomta rehta hai — agar gaadi aapke area se nikal chuki hai aur aapko aaj hi jar chahiye, toh Naam, Number, Address &amp; Time daal kar <strong>₹20/jar Home Delivery</strong> book karein. (Plant par ₹10 Self-Pickup ke liye koi booking nahi chahiye!)</p>
-        </div>
-
-        <div class="booking-layout">
-          <!-- Interactive Booking Form Card -->
-          <div class="booking-form-card glass-light reveal">
-            <!-- Walk-In ₹10 Note -->
-            <div class="walkin-clarify-banner">
-              <span>🏭</span>
-              <div>
-                <strong>₹10/Jar Plant Self-Pickup (No Booking Needed):</strong> Apna khali jar lekar Morning se 11:00 PM tak seedhe Pure Aqua Plant, Balidih aayein. Niche wala form sirf <strong>₹20 Home Delivery (Aaj Chahiye)</strong> &amp; <strong>Emergency 50+ Jars</strong> ke liye hai!
-              </div>
-            </div>
-
-            <!-- 2-Mode Toggle (Tempo Home Delivery vs Emergency 50+ Jars) -->
-            <div class="mode-toggle" role="tablist" aria-label="Home Delivery Mode">
-              <button type="button" class="mode-btn active" id="modeDeliveryBtn" data-mode="delivery" role="tab" aria-selected="true">
-                <span class="mode-title">🚚 Tempo Home Delivery (₹20/jar)</span>
-                <span class="mode-sub">Tempo Nikal Gaya / Aaj Chahiye</span>
-              </button>
-              <button type="button" class="mode-btn" id="modeEmergencyBtn" data-mode="emergency" role="tab" aria-selected="false">
-                <span class="mode-title">🚨 Emergency 50+ Jars (₹20/jar)</span>
-                <span class="mode-sub">After 11 PM • Urgent Dispatch</span>
-              </button>
-            </div>
-
-            <!-- Delivery Urgency Selector ("Aaj Chahiye — Kab Tak?") -->
-            <div class="regular-toggle-box" id="regularToggleBox">
-              <div class="regular-toggle-label">
-                <strong>Aaj Chahiye — Kab Tak Deliver Karein?</strong>
-                <span>Tempo driver ko turant pata chalega:</span>
-              </div>
-              <div class="need-skip-pills" role="group" aria-label="Today's Delivery Urgency">
-                <button type="button" class="status-pill active" id="needNextRoundBtn" data-urgency="next_round">
-                  🚚 Next Tempo Round (Aaj Chahiye)
-                </button>
-                <button type="button" class="status-pill" id="needUrgentMissedBtn" data-urgency="urgent_missed">
-                  ⚡ Tempo Nikal Gaya — Urgent (1–2 Hr)
-                </button>
-              </div>
-            </div>
-
-            <form id="dailyBookingForm" class="pure-form" novalidate>
-              <!-- Anti-Spam Hidden Honeypot Field -->
-              <div class="hp-trap" aria-hidden="true">
-                <label for="companyWebsiteTrap">Leave this field empty</label>
-                <input type="text" id="companyWebsiteTrap" name="companyWebsiteTrap" tabindex="-1" autocomplete="off" />
-              </div>
-
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="custName">Full Name *</label>
-                  <input type="text" id="custName" name="custName" placeholder="e.g. Amit Kumar" required />
-                </div>
-                <div class="form-group">
-                  <label for="custPhone">10-Digit Indian Mobile / WhatsApp *</label>
-                  <input type="tel" id="custPhone" name="custPhone" placeholder="e.g. 9798093596" maxlength="14" required />
-                  <small class="field-hint" id="phoneValidationHint">Must start with 6, 7, 8, or 9 (10 digits)</small>
-                </div>
-              </div>
-
-              <!-- Delivery & Emergency Address + GPS Fields -->
-              <div id="deliveryFieldsWrap">
-                <div class="form-row">
-                  <div class="form-group">
-                    <label for="custColony">Balidih Colony / Area *</label>
-                    <select id="custColony" name="custColony">
-                      <option value="Balidih Basti & Main Road">Balidih Basti &amp; Main Road</option>
-                      <option value="Balidih Industrial Area (BIADA)">Balidih Industrial Area (BIADA)</option>
-                      <option value="Railway Colony & Station Road">Railway Colony &amp; Station Road</option>
-                      <option value="Kurmidih / Gorabali">Kurmidih / Gorabali</option>
-                      <option value="Kundori / Sector Border">Kundori / Sector Border</option>
-                    </select>
-                  </div>
-                  <div class="form-group" id="tempoSlotGroup">
-                    <label for="tempoSlot">Preferred Time Slot *</label>
-                    <select id="tempoSlot" name="tempoSlot">
-                      <option value="Morning Tempo (6:30 AM – 10:30 AM)">Morning Tempo (6:30 AM – 10:30 AM)</option>
-                      <option value="Evening Tempo (4:30 PM – 8:30 PM)">Evening Tempo (4:30 PM – 8:30 PM)</option>
-                      <option value="Late-Night Urgent Dispatch (11:00 PM+)">Late-Night Urgent Dispatch (11:00 PM+)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="form-row">
-                  <div class="form-group">
-                    <label for="custAddress">Exact Address in Balidih *</label>
-                    <input type="text" id="custAddress" name="custAddress" placeholder="House No., Street, or Shop Name" />
-                  </div>
-                  <div class="form-group">
-                    <label for="custLandmark">Nearby Landmark *</label>
-                    <input type="text" id="custLandmark" name="custLandmark" placeholder="e.g. Near Durga Mandir / Railway Gate" />
-                  </div>
-                </div>
-
-                <!-- GPS Location Detection -->
-                <div class="gps-detect-box" id="gpsDetectBox">
-                  <div class="gps-row">
-                    <button type="button" class="btn-gps" id="detectGpsBtn">
-                      <span>📍 Detect My Exact Location (GPS)</span>
-                    </button>
-                    <span class="gps-status-text" id="gpsStatusText">Optional: Pin exact gate for Tempo driver</span>
-                  </div>
-                  <div class="gps-result" id="gpsResultBox" hidden></div>
-                  <div class="gps-zone-warning" id="gpsZoneWarning" hidden></div>
-                </div>
-              </div>
-
-              <!-- Jar Quantity & Live Price Calculator -->
-              <div class="calculator-box" id="dailyPriceBox">
-                <div class="qty-control-group">
-                  <label for="dailyJarQty">Number of 20L Jars</label>
-                  <div class="stepper">
-                    <button type="button" class="stepper-btn" id="qtyMinusBtn" aria-label="Decrease jars">−</button>
-                    <input type="number" id="dailyJarQty" name="dailyJarQty" min="1" max="100" value="2" />
-                    <button type="button" class="stepper-btn" id="qtyPlusBtn" aria-label="Increase jars">+</button>
-                  </div>
-                </div>
-
-                <div class="live-price-readout">
-                  <span class="price-formula" id="priceFormulaText">₹20 × 2 jars (Home Delivery)</span>
-                  <strong class="total-amount" id="dailyTotalDisplay">₹40</strong>
-                </div>
-              </div>
-
-              <!-- Bulk / New Customer Verification Rule Banner (10+ or Emergency 50+) -->
-              <div class="bulk-rule-banner" id="dailyBulkRuleBanner" hidden>
-                ⚠️ <strong>Bulk / Emergency Order Rule:</strong> Booking requires <strong>Phone Call Verification + Small UPI Advance</strong> before tempo dispatch.
-              </div>
-
-              <button type="submit" class="btn btn-primary btn-block btn-lg" id="dailySubmitBtn">
-                Verify &amp; Submit 20L Jar Order
-              </button>
-
-              <div class="form-feedback" id="dailyFormFeedback" role="status" aria-live="polite" hidden></div>
-              <div class="whatsapp-proof-box" id="dailyWhatsappProofBox" hidden>
-                <p><strong>Step 2 (Proof-of-Number):</strong> Send this verified order directly from your WhatsApp number so our Balidih plant confirms fast:</p>
-                <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-block" id="dailyWhatsappSendBtn">
-                  💬 Send Verified Order on WhatsApp
-                </a>
-              </div>
-            </form>
+        <div class="card order-card order-card-featured reveal-on-scroll">
+          <div class="order-card-banner">
+            <span>💧 20L Fresh RO Jar Booking</span>
+            <span class="banner-chip">⚡ Fast Balidih Delivery</span>
+          </div>
+          <div class="order-card-body">
+          <!-- 1-Tap Repeat Last Order Banner (Shown via localStorage on repeat visit) -->
+          <div class="repeat-order-banner" id="repeatOrderBanner" hidden>
+            <div class="repeat-banner-text" id="repeatBannerText"></div>
+            <button type="button" class="btn-repeat-order" id="repeatOrderBtn">1 Click mein Repeat Karein →</button>
           </div>
 
-          <!-- Tempo Route & Plant Location Sidebar -->
-          <div class="route-sidebar">
-            <div class="route-card glass-light reveal">
-              <div class="route-card-header">
-                <span class="route-badge">🚚 Tempo Schedule</span>
-                <h3>Balidih Tempo Route &amp; Timing</h3>
-              </div>
-
-              <div class="route-list">
-                <div class="route-item">
-                  <div class="route-area">
-                    <strong>Balidih Basti &amp; Main Road</strong>
-                    <span>Near Chowk, Market &amp; Durga Mandir</span>
-                  </div>
-                  <div class="route-times">
-                    <span>🌅 6:30 – 8:00 AM</span>
-                    <span>🌆 4:30 – 6:00 PM</span>
-                  </div>
-                </div>
-                <div class="route-item">
-                  <div class="route-area">
-                    <strong>Railway Colony &amp; Station Road</strong>
-                    <span>Quarters, Crossing &amp; Adjoining Lanes</span>
-                  </div>
-                  <div class="route-times">
-                    <span>🌅 8:00 – 9:15 AM</span>
-                    <span>🌆 6:00 – 7:15 PM</span>
-                  </div>
-                </div>
-                <div class="route-item">
-                  <div class="route-area">
-                    <strong>BIADA Industrial Area &amp; Shops</strong>
-                    <span>Factories, Offices &amp; Showrooms</span>
-                  </div>
-                  <div class="route-times">
-                    <span>🌅 9:15 – 10:30 AM</span>
-                    <span>🌆 7:15 – 8:30 PM</span>
-                  </div>
-                </div>
-                <div class="route-item">
-                  <div class="route-area">
-                    <strong>Kurmidih, Gorabali &amp; Kundori</strong>
-                    <span>Daily Family &amp; Apartment Route</span>
-                  </div>
-                  <div class="route-times">
-                    <span>🌅 7:30 – 9:30 AM</span>
-                    <span>🌆 5:30 – 7:45 PM</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Plant Location & Get Directions Card -->
-            <div class="location-card glass-dark reveal" id="plant-location-card">
-              <div class="location-top">
-                <span class="loc-tag">📍 Walk-In Self-Pickup (₹10/jar • No Booking)</span>
-                <h3>Plant Location &amp; Get Directions</h3>
-                <p>Apna jar lekar seedhe plant par aayein: Near Balidih Railway Crossing, Main Road, Balidih, Bokaro, Jharkhand 827014</p>
-                <p class="owner-inline-tag">👤 Owner: <strong>Jeeshan Ali</strong> • Pure Aqua Balidih</p>
-              </div>
-              <div class="plant-hours-chip">
-                <span>🟢 Open Daily: Morning 6:00 AM to 11:00 PM</span>
-                <small>Self-pickup counter closed after 11:00 PM</small>
-              </div>
-              <div class="location-actions">
-                <a href="https://maps.google.com/?q=Balidih,Bokaro,Jharkhand" target="_blank" rel="noopener noreferrer" class="btn btn-aqua btn-block">
-                  <span>Get Directions on Google Maps</span>
-                  <span aria-hidden="true">↗</span>
-                </a>
-                <a href="tel:+919798093596" class="btn btn-outline-light btn-block">
-                  <span>Call Jeeshan Ali: +91 97980 93596</span>
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Private Monthly Khata Widget (OTP Protected for Customer / Master ID for Owner) -->
-        <div class="monthly-khata-card glass-light reveal" id="monthly-khata">
-          <div class="khata-widget-head">
-            <div>
-              <span class="section-eyebrow">🔒 100% Private &amp; OTP Protected</span>
-              <h3>📒 Private Monthly Khata</h3>
-              <p>Koi bhi kisi aur ka khata nahi dekh sakta. Customer sirf apna mobile OTP verify karke apna khata dekhega, aur Owner apni <strong>Master ID</strong> se sabka khata dekh sakte hain.</p>
-            </div>
-            <div class="khata-access-tabs" role="tablist" aria-label="Khata Access Mode">
-              <button type="button" class="khata-tab-btn active" id="khataCustomerModeBtn" data-khata-mode="customer">
-                👤 Customer (OTP Lock)
-              </button>
-              <button type="button" class="khata-tab-btn" id="khataMasterModeBtn" data-khata-mode="master">
-                👑 Master ID (Owner)
-              </button>
-            </div>
-          </div>
-
-          <!-- Customer Private OTP Flow -->
-          <div id="khataCustomerPanel">
-            <form id="monthlyKhataForm" class="khata-lookup-form" novalidate>
-              <input type="tel" id="khataLookupPhone" placeholder="Apna 10-digit registered mobile number daalein" maxlength="14" required />
-              <button type="submit" class="btn btn-primary">Send Private OTP</button>
-            </form>
-
-            <div class="khata-otp-step" id="khataOtpStep" hidden>
-              <div class="khata-otp-notice" id="khataOtpNotice"></div>
-              <form id="khataOtpVerifyForm" class="khata-lookup-form" novalidate>
-                <input type="text" id="khataOtpInput" inputmode="numeric" maxlength="4" placeholder="Enter 4-digit Private OTP" required />
-                <button type="submit" class="btn btn-aqua">Unlock My Khata 🔓</button>
-              </form>
-            </div>
-          </div>
-
-          <!-- Owner Master ID Flow -->
-          <div id="khataMasterPanel" hidden>
-            <form id="khataMasterForm" class="khata-master-form" novalidate>
-              <input type="text" id="masterIdInput" placeholder="Owner Master ID" autocomplete="off" required />
-              <input type="password" id="masterPinInput" placeholder="Master PIN" autocomplete="off" required />
-              <button type="submit" class="btn btn-primary">Unlock Master Khata 👑</button>
-            </form>
-            <small class="master-privacy-hint">Owner Master ID &amp; PIN sirf Owner Alerts Dashboard ke Digital Khata tab ke andar dikhta hai.</small>
-          </div>
-
-          <div class="khata-preview-result" id="monthlyKhataResult" hidden></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4. SHAADI, PARTY & LATE-NIGHT EMERGENCY BULK BOOKING (50+ TO 200+ JARS) -->
-    <section class="section bulk-section" id="bulk-booking">
-      <div class="container">
-        <div class="section-header light reveal">
-          <span class="section-eyebrow">50+ to 200+ Jars Ready</span>
-          <h2>Shaadi, Party &amp; Late-Night Emergency Bulk Booking</h2>
-          <p>Planning a wedding, reception, Bhandara, or urgent midnight party in or around Balidih? Estimate your exact jar needs and lock in delivery.</p>
-        </div>
-
-        <div class="bulk-grid">
-          <!-- Event Jar Calculator + Emergency Card -->
-          <div class="bulk-left-col">
-            <!-- Interactive Event Jar Calculator -->
-            <div class="event-calc-card glass-dark reveal">
-              <div class="calc-header">
-                <span class="calc-icon">🧮</span>
-                <div>
-                  <h3>Interactive Event Jar Calculator</h3>
-                  <p>Enter Guest Count &amp; Event Duration to get instant 20L jar recommendation</p>
-                </div>
-              </div>
-
-              <div class="calc-inputs">
-                <div class="form-group">
-                  <label for="calcGuests">Expected Guest Count: <strong id="calcGuestsLabel">250 Guests</strong></label>
-                  <input type="range" id="calcGuests" min="50" max="1500" step="25" value="250" />
-                  <div class="range-scale"><span>50</span><span>500</span><span>1,000</span><span>1,500+</span></div>
-                </div>
-
-                <div class="form-group">
-                  <label for="calcDuration">Event Duration (Hours)</label>
-                  <select id="calcDuration">
-                    <option value="4">Short Function / Tilak (4 Hours)</option>
-                    <option value="8" selected>Shaadi / Reception Evening (8 Hours)</option>
-                    <option value="14">Full Day + Night Wedding (14 Hours)</option>
-                    <option value="24">2-Day Celebration / Puja (24+ Hours)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="calc-result-panel">
-                <div class="calc-metric">
-                  <span>Recommended 20L Jars</span>
-                  <strong id="calcRecommendedJars">45 Jars</strong>
-                </div>
-                <div class="calc-metric">
-                  <span>Estimated Cost (@ ₹20/jar)</span>
-                  <strong id="calcEstimatedCost">₹900</strong>
-                </div>
-                <button type="button" class="btn btn-aqua btn-sm" id="applyCalcToEnquiryBtn">
-                  Use This Estimate in Form →
-                </button>
-              </div>
-            </div>
-
-            <!-- Highlighted Late-Night / On-the-Spot Emergency Delivery + Official PhonePe QR Card -->
-            <div class="emergency-card reveal" id="emergency-card">
-              <div class="emergency-card-badge">🚨 URGENT MIDNIGHT SUPPORT &amp; ADVANCE PAY</div>
-              <h3>Late-Night / On-the-Spot Emergency Delivery</h3>
-              <p>
-                Raat <strong>11:00 PM, 12:00 AM, ya 1:00 AM+</strong> par urgent <strong>50+ Jars</strong> chahiye? Direct <strong>Jeeshan Ali (+91 97980 93596)</strong> ko call karein aur niche diye PhonePe QR ya PhonePe / Paytm / GPay number par chhota advance pay karke turant Tempo dispatch paayein.
-              </p>
-
-              <!-- Official Scan & Pay QR Strip -->
-              <div class="qr-pay-card">
-                <div class="qr-thumb-wrap">
-                  <img src="assets/phonepe-qr.jpg" alt="PhonePe Scan and Pay QR for Jeeshan Ali Pure Aqua" loading="lazy" />
-                </div>
-                <div class="qr-pay-details">
-                  <span class="qr-owner-pill">👤 Owner: Jeeshan Ali</span>
-                  <div class="qr-upi-row">
-                    <span>UPI ID: <code id="mainUpiCode">Q607690620@ybl</code></span>
-                    <button type="button" class="btn-copy-upi" id="copyEmergencyUpiBtn">Copy UPI</button>
-                  </div>
-                  <p class="qr-apps-text">PhonePe / GPay / Paytm No.: <strong>+91 97980 93596</strong></p>
-                  <a href="upi://pay?pa=Q607690620@ybl&pn=Jeeshan%20Ali%20Pure%20Aqua&cu=INR" class="btn btn-aqua btn-sm">
-                    💳 Open UPI App to Pay Advance
-                  </a>
-                </div>
-              </div>
-
-              <div class="emergency-actions">
-                <a href="tel:+919798093596" class="btn btn-emergency btn-lg">
-                  <span>📞 Call Now for Emergency 50+ Jars</span>
-                </a>
-                <button type="button" class="btn btn-outline-light" id="openEmergencyLogBtn">
-                  Log Emergency + UPI Advance
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Dedicated Event Enquiry Form -->
-          <div class="event-form-card glass-dark reveal">
-            <h3>Shaadi &amp; Event Bulk Enquiry (Up to 200+ Jars)</h3>
-            <p class="form-subtext">200+ sealed jars always ready at our Balidih plant. Instant confirmation &amp; owner alert.</p>
-
-            <form id="eventEnquiryForm" class="pure-form dark-form" novalidate>
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="eventType">Event Type *</label>
-                  <select id="eventType" required>
-                    <option value="Shaadi / Barat / Reception">Shaadi / Barat / Reception</option>
-                    <option value="Birthday / Anniversary Party">Birthday / Anniversary Party</option>
-                    <option value="Temple / Bhandara / Puja">Temple / Bhandara / Puja</option>
-                    <option value="Corporate / School / Factory Event">Corporate / School / Factory Event</option>
-                    <option value="Other Community Function">Other Community Function</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="eventDate">Event Date *</label>
-                  <input type="date" id="eventDate" required />
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label for="eventVenue">Venue in / around Balidih *</label>
-                <input type="text" id="eventVenue" placeholder="Marriage Hall, Colony, or Village near Balidih" required />
-              </div>
-
-              <div class="form-group">
-                <label for="eventJars">Jars Needed (50 to 200+ Jars): <strong id="eventJarsLabel">100 Jars (₹2,000)</strong></label>
-                <input type="range" id="eventJarsRange" min="20" max="300" step="10" value="100" />
-                <input type="number" id="eventJars" min="10" max="1000" value="100" required />
-              </div>
-
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="eventContactName">Organizer Name *</label>
-                  <input type="text" id="eventContactName" placeholder="Your Full Name" required />
-                </div>
-                <div class="form-group">
-                  <label for="eventPhone">10-Digit Mobile / WhatsApp *</label>
-                  <input type="tel" id="eventPhone" placeholder="e.g. 9798093596" maxlength="14" required />
-                </div>
-              </div>
-
-              <div class="bulk-rule-banner dark-rule-banner" id="eventBulkRuleBanner">
-                ⚠️ <strong>Bulk Verification Rule:</strong> Booking requires <strong>Phone Call Verification + Small UPI Advance</strong> before tempo dispatch.
-              </div>
-
-              <button type="submit" class="btn btn-aqua btn-block btn-lg">
-                Verify &amp; Submit Bulk Enquiry
-              </button>
-
-              <div class="form-feedback dark-feedback" id="eventFormFeedback" role="status" aria-live="polite" hidden></div>
-              <div class="whatsapp-proof-box dark-wa-box" id="eventWhatsappProofBox" hidden>
-                <p><strong>Proof-of-Number:</strong> Send this bulk event enquiry from your WhatsApp number:</p>
-                <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-block" id="eventWhatsappSendBtn">
-                  💬 Send Verified Bulk Order on WhatsApp
-                </a>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 5. PURITY, HYGIENE & JAR SECURITY ASSURANCE -->
-    <section class="section purity-section" id="purity-pipeline">
-      <div class="container">
-        <div class="section-header reveal">
-          <span class="section-eyebrow">100% Hygienic &amp; Lab Tested</span>
-          <h2>5-Step Purification Pipeline &amp; Jar Security</h2>
-          <p>Har boond Balidih plant mein 5 clinical purification stages aur bina haath lagaye automated filling se guzarti hai.</p>
-        </div>
-
-        <!-- 5-Step Pipeline with Water Flow Line -->
-        <div class="pipeline-flow-wrap">
-          <div class="pipeline-flow-line" aria-hidden="true"></div>
-          <div class="pipeline-grid">
-            <div class="pipe-step step-ro glass-light reveal">
-              <span class="pipe-num">01</span>
-              <div class="pipe-badge badge-ro">RO</div>
-              <h3>Reverse Osmosis</h3>
-              <p>Khaara-pan, heavy metals aur impurities hata kar TDS bilkul perfect <strong>80 ppm</strong> par set karta hai.</p>
-            </div>
-
-            <div class="pipe-step step-uv glass-light reveal">
-              <span class="pipe-num">02</span>
-              <div class="pipe-badge badge-uv">UV</div>
-              <h3>Ultraviolet Sterilization</h3>
-              <p>High-intensity UV chamber bina kisi chemical ke 99.99% bacteria aur germs ko khatam karta hai.</p>
-            </div>
-
-            <div class="pipe-step step-uf glass-light reveal">
-              <span class="pipe-num">03</span>
-              <div class="pipe-badge badge-uf">UF</div>
-              <h3>Ultra-Filtration</h3>
-              <p>0.01-micron membrane har fine particle ko filter karke crystal-clear chamak deta hai.</p>
-            </div>
-
-            <div class="pipe-step step-min glass-light reveal">
-              <span class="pipe-num">04</span>
-              <div class="pipe-badge badge-min">Min+</div>
-              <h3>Mineralizer Balance</h3>
-              <p>Natural Calcium &amp; Magnesium wapas add karke balanced alkaline <strong>pH 7.4</strong> banata hai.</p>
-            </div>
-
-            <div class="pipe-step step-ozone glass-light reveal">
-              <span class="pipe-num">05</span>
-              <div class="pipe-badge badge-ozone">O₃</div>
-              <h3>Ozonation Shield</h3>
-              <p>Food-grade ozone shield jar ke andar paani ko lambi der tak fresh, odor-free aur safe rakhta hai.</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Jar Security Highlights + FSSAI Modal Trigger -->
-        <div class="jar-security-banner glass-light reveal">
-          <div class="security-features">
-            <div class="sec-item">
-              <span class="sec-icon">♨️</span>
-              <div>
-                <strong>Hot-Water Machine Sanitization</strong>
-                <p>Every returned jar is scrubbed and washed inside high-pressure hot-water rinsing jets.</p>
-              </div>
-            </div>
-            <div class="sec-item">
-              <span class="sec-icon">🤖</span>
-              <div>
-                <strong>Untouched Automated Filling</strong>
-                <p>Zero hand contact from purification tank to final filling nozzle in a closed hygienic bay.</p>
-              </div>
-            </div>
-            <div class="sec-item">
-              <span class="sec-icon">🔒</span>
-              <div>
-                <strong>Tamper-Proof Sealed Caps</strong>
-                <p>Heat-shrink neck seal guarantees your 20L jar has never been opened since leaving our plant.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="fssai-cta-box">
-            <div class="fssai-badge-chip">FSSAI &amp; NABL Lab Certified</div>
-            <button type="button" class="btn btn-primary btn-lg" id="openLabReportBtn">
-              <span>📄 View FSSAI &amp; Lab Report</span>
+          <!-- Simple Mode Switch -->
+          <div class="order-tabs" role="tablist" aria-label="Order ka Type Chunein">
+            <button type="button" class="order-tab active" id="modeDeliveryBtn" data-mode="delivery" role="tab" aria-selected="true">
+              🚚 Ghar Pe Delivery (₹20/jar)
+            </button>
+            <button type="button" class="order-tab" id="modeBulkBtn" data-mode="bulk" role="tab" aria-selected="false">
+              🎉 Party / Function Bulk (100+ pe 10% OFF)
             </button>
           </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- 6. CUSTOMER FEEDBACK & SERVICE RATING -->
-    <section class="section feedback-section" id="customer-feedback">
-      <div class="container">
-        <div class="section-header reveal">
-          <span class="section-eyebrow">Aapka Feedback • Pure Aqua Balidih</span>
-          <h2>Rate Pure Aqua Service &amp; Share Feedback</h2>
-          <p>Booking ya delivery ke baad apna experience share karein — aapki rating aur feedback seedhe Owner <strong>Jeeshan Ali</strong> tak pahunchti hai.</p>
-        </div>
+          <form id="orderForm" class="clean-form" novalidate>
+            <!-- Honeypot spam trap -->
+            <div class="hp-trap" aria-hidden="true">
+              <label for="websiteTrap">Leave empty</label>
+              <input type="text" id="websiteTrap" tabindex="-1" autocomplete="off" />
+            </div>
 
-        <div class="feedback-layout">
-          <div class="feedback-form-card glass-light reveal">
-            <h3>⭐ Give Your Rating &amp; Review</h3>
-            <form id="customerFeedbackForm" class="pure-form" novalidate>
+            <!-- Bulk Event Fields (Shown only in Party / Function Bulk Mode) -->
+            <div class="form-row" id="bulkEventFields" hidden>
               <div class="form-group">
-                <label>Service Rating *</label>
-                <div class="star-rating-picker" id="starRatingPicker" role="radiogroup" aria-label="Rate Pure Aqua from 1 to 5 stars">
-                  <button type="button" class="star-btn active" data-rating="1" aria-label="1 Star">★</button>
-                  <button type="button" class="star-btn active" data-rating="2" aria-label="2 Stars">★</button>
-                  <button type="button" class="star-btn active" data-rating="3" aria-label="3 Stars">★</button>
-                  <button type="button" class="star-btn active" data-rating="4" aria-label="4 Stars">★</button>
-                  <button type="button" class="star-btn active" data-rating="5" aria-label="5 Stars">★</button>
-                  <span class="rating-label-text" id="ratingLabelText">5 / 5 • Zabardast!</span>
-                </div>
+                <label for="eventType">Kya Function / Event Hai? *</label>
+                <select id="eventType">
+                  <option value="Party / Family Function">Party / Family Function</option>
+                  <option value="Puja / Bhandara / Samagam">Puja / Bhandara / Samagam</option>
+                  <option value="Shaadi / Barat / Reception">Shaadi / Barat / Reception</option>
+                  <option value="Office / School / Dukaan">Office / School / Dukaan</option>
+                </select>
               </div>
-
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="fbName">Your Name *</label>
-                  <input type="text" id="fbName" placeholder="e.g. Rahul Verma" required />
-                </div>
-                <div class="form-group">
-                  <label for="fbColony">Area / Colony in Balidih *</label>
-                  <input type="text" id="fbColony" placeholder="e.g. Balidih Basti / BIADA" required />
-                </div>
-              </div>
-
               <div class="form-group">
-                <label for="fbService">Service Used</label>
-                <select id="fbService">
-                  <option value="₹20 Tempo Home Delivery">₹20 Tempo Home Delivery</option>
-                  <option value="₹10 Plant Self-Pickup">₹10 Plant Self-Pickup</option>
-                  <option value="Shaadi / Event Bulk Supply">Shaadi / Event Bulk Supply</option>
-                  <option value="Late-Night Emergency 50+ Jars">Late-Night Emergency 50+ Jars</option>
+                <label for="eventDate">Function ki Tareekh *</label>
+                <input type="date" id="eventDate" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="custName">Naam *</label>
+                <input type="text" id="custName" placeholder="Apna naam likhein (jaise: Amit Kumar)" required />
+              </div>
+              <div class="form-group">
+                <label for="custPhone">Mobile Number *</label>
+                <input type="tel" id="custPhone" placeholder="10-digit WhatsApp number" maxlength="14" required />
+                <small class="field-hint" id="phoneHint">6, 7, 8 ya 9 se shuru hone wala 10-digit number</small>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="custColony">Apna Area *</label>
+                <select id="custColony">
+                  <option value="Balidih Basti">Balidih Basti</option>
+                  <option value="Main Road">Main Road</option>
+                  <option value="Railway Colony">Railway Colony</option>
+                  <option value="Station Road">Station Road</option>
+                  <option value="Kurmidih / Gorabali">Kurmidih / Gorabali</option>
+                  <option value="BIADA Industrial Area">BIADA Industrial Area</option>
+                  <option value="Kundori / Sector Border">Kundori / Sector Border</option>
                 </select>
               </div>
 
-              <div class="form-group">
-                <label for="fbMessage">Your Feedback / Suggestion *</label>
-                <textarea id="fbMessage" rows="3" placeholder="Paani ki quality, Tempo timing, ya service kaisi lagi?" required></textarea>
+              <div class="form-group jar-qty-group">
+                <label for="jarQty">Kitne Jar Chahiye?</label>
+                <div class="qty-visual-row">
+                  <div class="qty-inline-wrap">
+                    <div class="stepper">
+                      <button type="button" class="stepper-btn" id="qtyMinusBtn" aria-label="Jar kam karein">−</button>
+                      <input type="number" id="jarQty" min="1" max="1000" value="1" />
+                      <button type="button" class="stepper-btn" id="qtyPlusBtn" aria-label="Jar badhayein">+</button>
+                    </div>
+                    <div class="inline-price-badge">
+                      <span id="priceCalculationLine">1 Jar × ₹20</span>
+                      <strong id="orderTotalAmount">₹20</strong>
+                    </div>
+                  </div>
+
+                  <!-- Compact Interactive 20L SVG Water Jar -->
+                  <div class="jar-visualizer" title="Jar Quantity ke saath paani bharta hai" aria-live="polite">
+                    <svg class="jar-svg" viewBox="0 0 64 78" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <defs>
+                        <clipPath id="jarBodyClip">
+                          <path d="M18 20 L46 20 L52 28 C53.5 30 54 32 54 35 L54 67 C54 71.5 50.5 74 46 74 L18 74 C13.5 74 10 71.5 10 67 L10 35 C10 32 10.5 30 12 28 Z" />
+                        </clipPath>
+                        <linearGradient id="jarWaterGrad" x1="32" y1="20" x2="32" y2="74" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" stop-color="#38BDF8" />
+                          <stop offset="55%" stop-color="#0EA5E9" />
+                          <stop offset="100%" stop-color="#0369A1" />
+                        </linearGradient>
+                      </defs>
+                      <!-- Bottle Cap & Neck -->
+                      <rect x="23" y="4" width="18" height="7" rx="2.5" fill="#0284C7" />
+                      <rect x="21" y="11" width="22" height="5" rx="2" fill="#BAE6FD" stroke="#0284C7" stroke-width="1.3" />
+                      <path d="M22 16 L42 16 L45 20 L19 20 Z" fill="#E0F2FE" />
+                      <!-- Animated Water Fill Layer Clipped to 20L Jar -->
+                      <g clip-path="url(#jarBodyClip)">
+                        <rect x="10" y="20" width="44" height="54" fill="#F0F9FF" />
+                        <g class="jar-water-fill-group" id="jarWaterFillGroup" style="transform: translateY(38px);">
+                          <path class="jar-water-wave" d="M-24,4 Q-12,0 0,4 T24,4 T48,4 T72,4 T96,4 L96,65 L-24,65 Z" fill="url(#jarWaterGrad)" />
+                          <circle class="jar-micro-bubble mb1" cx="22" cy="22" r="1.8" fill="rgba(255,255,255,0.75)" />
+                          <circle class="jar-micro-bubble mb2" cx="38" cy="30" r="1.4" fill="rgba(255,255,255,0.7)" />
+                          <circle class="jar-micro-bubble mb3" cx="29" cy="38" r="2" fill="rgba(255,255,255,0.6)" />
+                        </g>
+                      </g>
+                      <!-- Jar Outer Shell & Ribs -->
+                      <path d="M18 20 L46 20 L52 28 C53.5 30 54 32 54 35 L54 67 C54 71.5 50.5 74 46 74 L18 74 C13.5 74 10 71.5 10 67 L10 35 C10 32 10.5 30 12 28 Z" stroke="#0284C7" stroke-width="2" fill="none" />
+                      <line x1="12" y1="39" x2="52" y2="39" stroke="rgba(2,132,199,0.22)" stroke-width="1.2" />
+                      <line x1="12" y1="53" x2="52" y2="53" stroke="rgba(2,132,199,0.22)" stroke-width="1.2" />
+                      <path d="M16 32 L16 64" stroke="rgba(255,255,255,0.72)" stroke-width="2.2" stroke-linecap="round" />
+                    </svg>
+                    <span class="jar-fill-label" id="jarFillLabel">20L × 1</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Khali Jar Toggle: Haan / Nahi, naya chahiye -->
+            <div class="compact-toggle-row">
+              <span class="field-label">Kya purana khali jar wapas karna hai?</span>
+              <div class="pill-group compact-pill-group" role="group" aria-label="Purana khali jar wapas">
+                <button type="button" class="choice-pill khali-pill active" data-khali="Haan">♻️ Haan</button>
+                <button type="button" class="choice-pill khali-pill" data-khali="Nahi, naya chahiye">🆕 Nahi, naya chahiye</button>
+              </div>
+            </div>
+
+            <!-- Smart 2-Option Location Toggle -->
+            <div class="location-smart-box">
+              <span class="field-label">Delivery Location Kaise Bhejna Hai?</span>
+              <div class="loc-tabs" role="tablist" aria-label="Location Mode">
+                <button type="button" class="loc-tab" id="locTabGps" data-loc-mode="gps" role="tab" aria-selected="false">
+                  📍 Abhi Yahin (Current GPS)
+                </button>
+                <button type="button" class="loc-tab active" id="locTabHome" data-loc-mode="home" role="tab" aria-selected="true">
+                  🏠 Ghar / Kisi Aur Ke Liye
+                </button>
               </div>
 
-              <button type="submit" class="btn btn-primary btn-block">Submit Feedback &amp; Rating</button>
-              <div class="form-feedback" id="feedbackFormStatus" role="status" aria-live="polite" hidden></div>
-              <div class="whatsapp-proof-box" id="feedbackWhatsappProofBox" hidden>
-                <p><strong>WhatsApp Alert:</strong> Agar WhatsApp automatically nahi khula toh yahan tap karke Jeeshan Ali ko bhejein:</p>
-                <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-block" id="feedbackWhatsappSendBtn">
-                  💬 Send Feedback on WhatsApp
-                </a>
+              <!-- GPS Panel -->
+              <div class="loc-panel" id="locGpsPanel" hidden>
+                <div class="gps-row">
+                  <button type="button" class="btn btn-outline btn-sm" id="retryGpsBtn">📍 Live GPS Dobara Pakdein</button>
+                  <span class="gps-status" id="gpsStatusText">GPS location check ho raha hai...</span>
+                </div>
+                <div class="gps-feedback" id="gpsSuccessBox" hidden>
+                  ✅ Live Google Maps Pin Ready: <a href="#" target="_blank" rel="noopener noreferrer" id="gpsMapPreviewLink">Map Dekhein →</a>
+                </div>
               </div>
-            </form>
+
+              <!-- Ghar / Kisi Aur Ke Liye Panel (Auto-saved in localStorage) -->
+              <div class="loc-panel" id="locHomePanel">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="homeLandmarkInput">Ghar ka Pata / Landmark *</label>
+                    <input type="text" id="homeLandmarkInput" placeholder="Jaise: Durga Mandir ke paas, H.No 14" />
+                  </div>
+                  <div class="form-group">
+                    <label for="homeAltPhoneInput">Ghar pe maujood vyakti ka phone (Optional)</label>
+                    <input type="tel" id="homeAltPhoneInput" placeholder="10-digit alt number (optional)" maxlength="14" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1-Row Payment / Chhutta Pills -->
+            <div class="instruction-block">
+              <span class="field-label">Payment / Chhutta Mode:</span>
+              <div class="pill-group payment-mode-group" role="group" aria-label="Payment ya Chhutta">
+                <button type="button" class="choice-pill payment-mode-pill active" data-payment="📱 UPI">📱 UPI</button>
+                <button type="button" class="choice-pill payment-mode-pill" data-payment="💵 Exact Cash">💵 Exact Cash</button>
+                <button type="button" class="choice-pill payment-mode-pill" data-payment="💸 ₹500 Note (Chhutta)">💸 ₹500 Note (Chhutta)</button>
+              </div>
+            </div>
+
+            <!-- Quick Delivery Instruction Chips -->
+            <div class="instruction-block">
+              <span class="field-label">Delivery ka Tareeka (Chunein):</span>
+              <div class="pill-group" role="group" aria-label="Delivery Instructions">
+                <button type="button" class="choice-pill instruction-pill active" data-instruction="📞 Aake Call Karna">📞 Aake Call Karna</button>
+                <button type="button" class="choice-pill instruction-pill" data-instruction="🚪 Gate Pe Rakh Dena">🚪 Gate Pe Rakh Dena</button>
+                <button type="button" class="choice-pill instruction-pill" data-instruction="🏪 Dukan Pe Dena">🏪 Dukan Pe Dena</button>
+              </div>
+            </div>
+
+            <!-- UPI Advance Strip (Shown automatically for 10+ jars or Bulk Order) -->
+            <div class="upi-advance-box" id="upiAdvanceBox" hidden>
+              <img src="assets/phonepe-qr.jpg" alt="PhonePe Scan and Pay QR - Jeeshan Ali" loading="lazy" />
+              <div class="upi-advance-info">
+                <strong>PhonePe / GPay / Paytm Advance (Bulk Order ke liye)</strong>
+                <p>Owner: <strong>Jeeshan Ali</strong> • No: <strong>+91 9798093596</strong></p>
+                <div class="upi-actions-inline">
+                  <code>Q607690620@ybl</code>
+                  <button type="button" class="btn-mini-copy" id="copyOrderUpiBtn">Copy UPI</button>
+                  <a href="upi://pay?pa=Q607690620@ybl&pn=Jeeshan%20Ali%20Pure%20Aqua&cu=INR" class="btn-mini-upi">Pay App Kholein</a>
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-whatsapp-cta btn-block btn-lg" id="submitOrderBtn">
+              💬 Order Slip Dekhein &amp; WhatsApp Bhejein
+            </button>
+
+            <div class="form-trust-lines">
+              <p>ℹ️ Naye customer ka order 10-second verification call ke baad hi dispatch hoga.</p>
+              <p>🛡️ 100% Saaf &amp; Hygienic Jar • Har Baar Naya Fresh Cap</p>
+            </div>
+
+            <div class="form-feedback" id="orderFeedback" role="status" aria-live="polite" hidden></div>
+
+            <div class="wa-confirm-box" id="orderWhatsappBox" hidden>
+              <p>Agar WhatsApp apne aap nahi khula, toh yahan tap karke turant bhejein:</p>
+              <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-block" id="orderWhatsappLink">
+                💬 WhatsApp par Jeeshan Ali ko Bhejein
+              </a>
+            </div>
+          </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Animated Flowing Water Wave Divider (Booking -> Bulk Calculator) -->
+    <div class="section-wave-bridge wave-to-aqua" aria-hidden="true">
+      <svg class="section-wave-svg wave-drift-slow" viewBox="0 0 2880 80" preserveAspectRatio="none">
+        <path d="M0,36 C240,70 480,6 720,36 C960,70 1200,6 1440,36 C1680,70 1920,6 2160,36 C2400,70 2640,6 2880,36 L2880,80 L0,80 Z" fill="rgba(14, 165, 233, 0.24)" />
+      </svg>
+      <svg class="section-wave-svg wave-drift-fast" viewBox="0 0 2880 80" preserveAspectRatio="none">
+        <path d="M0,48 C240,14 480,76 720,48 C960,14 1200,76 1440,48 C1680,14 1920,76 2160,48 C2400,14 2640,76 2880,48 L2880,80 L0,80 Z" fill="#e1f2fe" />
+      </svg>
+    </div>
+
+    <!-- 1. COMPACT PARTY & FUNCTION BULK CALCULATOR -->
+    <section class="section water-bg-section" id="bulk-calculator">
+      <div class="container compact-container">
+        <div class="card card-water-styled bulk-calc-card reveal-on-scroll">
+          <div class="card-aqua-strip">
+            <span>🎉 Bulk Order Rate Calculator</span>
+            <span class="banner-chip">100+ pe 10% OFF</span>
+          </div>
+          <div class="card-inner-pad">
+          <p class="muted-text" style="margin-bottom:10px;">100 ya usse zyada jar par apne aap <strong>10% OFF</strong> lag jayega.</p>
+
+          <div class="bulk-calc-controls">
+            <div class="bulk-qty-head">
+              <label for="bulkCalcRange">Kitne Jar Chahiye? (20 – 500)</label>
+              <div class="bulk-num-wrap">
+                <input type="number" id="bulkCalcInput" min="20" max="500" value="100" aria-label="Kitne Jar Chahiye" />
+                <span>Jars</span>
+              </div>
+            </div>
+
+            <input type="range" id="bulkCalcRange" min="20" max="500" step="5" value="100" class="bulk-slider" />
+            <div class="bulk-range-scale">
+              <span>20</span>
+              <span>100 (10% OFF)</span>
+              <span>250</span>
+              <span>500</span>
+            </div>
+
+            <div class="bulk-date-row">
+              <label for="bulkEventDate">Function ki Tareekh (Date):</label>
+              <input type="date" id="bulkEventDate" />
+            </div>
+
+            <!-- Guest Count Estimator Toggle -->
+            <div class="guest-estimator-wrap">
+              <button type="button" class="guest-toggle-btn" id="toggleGuestEstimatorBtn" aria-expanded="false">
+                👥 Andaza nahi hai? Mehmanon ki ginti daalein <span class="guest-toggle-arrow">▾</span>
+              </button>
+              <div class="guest-estimator-panel" id="guestEstimatorPanel" hidden>
+                <div class="guest-est-grid">
+                  <div class="form-group">
+                    <label for="guestCountInput">Kitne Mehmaan (Guests) Aayenge?</label>
+                    <input type="number" id="guestCountInput" min="30" max="3000" step="10" value="200" placeholder="Jaise: 250" />
+                  </div>
+                  <div class="form-group">
+                    <span class="field-label">Mausam Chunein:</span>
+                    <div class="pill-group compact-pill-group">
+                      <button type="button" class="choice-pill guest-season-pill active" data-season="garmi">☀️ Garmi</button>
+                      <button type="button" class="choice-pill guest-season-pill" data-season="sardi">❄️ Sardi</button>
+                    </div>
+                  </div>
+                </div>
+                <p class="guest-est-result" id="guestCalcRecommendation">💡 200 mehmaanon (Garmi) ke liye approx 35 jars — slider set ho gaya!</p>
+              </div>
+            </div>
           </div>
 
-          <div class="feedback-wall-card glass-light reveal">
-            <div class="feedback-wall-head">
-              <h3>💬 Balidih Customer Reviews</h3>
-              <span class="avg-rating-badge" id="avgRatingBadge">⭐ 4.9 / 5</span>
+          <div class="bulk-price-box">
+            <div class="bulk-price-row">
+              <span>Total Rate:</span>
+              <div class="bulk-price-numbers">
+                <s class="bulk-old-price" id="bulkOriginalPrice">₹2,000</s>
+                <strong class="bulk-final-price" id="bulkFinalPrice">₹1,800</strong>
+              </div>
             </div>
-            <div class="feedback-list" id="customerFeedbackList">
-              <!-- Populated dynamically by app.js -->
+            <div class="bulk-discount-badge" id="bulkDiscountBadge">
+              🎉 10% Bulk Discount Applied! Aapne ₹200 bachaye!
             </div>
+            <div class="bulk-discount-hint" id="bulkDiscountHint" hidden>
+              100+ jars chunein — turant 10% OFF (₹18/jar) payein.
+            </div>
+          </div>
+
+          <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp-cta btn-block" id="bulkSlipWaBtn">
+            💬 WhatsApp Pe Date &amp; Rate Confirm Karein
+          </a>
+          <p class="bulk-advance-note">⚠️ Shaadi/Party ki pakki booking sirf Advance (UPI/Cash) ke baad hi confirm hogi.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Animated Flowing Water Wave Divider (Bulk Calculator -> Tempo Route) -->
+    <div class="section-wave-bridge wave-to-alt" aria-hidden="true">
+      <svg class="section-wave-svg wave-drift-fast" viewBox="0 0 2880 80" preserveAspectRatio="none">
+        <path d="M0,34 C240,70 480,10 720,34 C960,70 1200,10 1440,34 C1680,70 1920,10 2160,34 C2400,70 2640,10 2880,34 L2880,80 L0,80 Z" fill="rgba(56, 189, 248, 0.25)" />
+      </svg>
+      <svg class="section-wave-svg wave-drift-slow" viewBox="0 0 2880 80" preserveAspectRatio="none">
+        <path d="M0,48 C240,16 480,74 720,48 C960,16 1200,74 1440,48 C1680,16 1920,74 2160,48 C2400,16 2640,74 2880,48 L2880,80 L0,80 Z" fill="#e7f4fd" />
+      </svg>
+    </div>
+
+    <!-- 2. CLEAN TEMPO ROUTE & TIMING SECTION -->
+    <section class="section water-bg-alt" id="tempo-route">
+      <div class="container compact-container">
+        <div class="purity-guarantees-strip reveal-on-scroll" aria-label="Pure Aqua Quality Highlights">
+          <span class="purity-chip">❄️ Chilled &amp; Normal Jar</span>
+          <span class="purity-chip">🛡️ Hygienic Sealed Cap</span>
+          <span class="purity-chip">⚡ Fast 30–45 Min Tempo</span>
+        </div>
+        <div class="card card-water-styled reveal-on-scroll">
+          <div class="card-aqua-strip">
+            <span>🚚 Tempo Route &amp; Timing</span>
+            <span class="banner-chip">Balidih Rozana Service</span>
+          </div>
+          <div class="card-inner-pad">
+          <p class="muted-text">Balidih mein subah aur shaam delivery ka samay:</p>
+
+          <div class="route-table-wrap">
+            <table class="route-table">
+              <thead>
+                <tr>
+                  <th>Area / Mohalla</th>
+                  <th>Subah</th>
+                  <th>Shaam</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Balidih Basti &amp; Main Road</strong></td>
+                  <td>6:30 – 8:00 AM</td>
+                  <td>4:30 – 6:00 PM</td>
+                </tr>
+                <tr>
+                  <td><strong>Railway Colony &amp; Station Rd</strong></td>
+                  <td>8:00 – 9:15 AM</td>
+                  <td>6:00 – 7:15 PM</td>
+                </tr>
+                <tr>
+                  <td><strong>Kurmidih, Gorabali &amp; Kundori</strong></td>
+                  <td>7:30 – 9:30 AM</td>
+                  <td>5:30 – 7:45 PM</td>
+                </tr>
+                <tr>
+                  <td><strong>BIADA Area &amp; Dukaan</strong></td>
+                  <td>9:15 – 10:30 AM</td>
+                  <td>7:15 – 8:30 PM</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Footer -->
-  <footer class="site-footer">
-    <div class="container footer-grid">
-      <div>
-        <div class="brand footer-brand">
-          <span class="brand-name">Pure Aqua</span>
-          <span class="brand-loc">Balidih, Jharkhand</span>
+  <!-- 3. PREMIUM OCEAN-THEMED WAVE FOOTER -->
+  <footer class="site-footer" id="footer-contact">
+    <!-- Curved Layered SVG Water Wave Top Divider -->
+    <div class="footer-wave-divider" aria-hidden="true">
+      <svg viewBox="0 0 1440 110" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path
+          d="M0,44 C240,104 480,4 720,48 C960,92 1200,14 1440,56 L1440,110 L0,110 Z"
+          fill="rgba(56, 189, 248, 0.28)"
+        />
+        <path
+          d="M0,62 C280,12 560,102 840,52 C1100,8 1280,74 1440,36 L1440,110 L0,110 Z"
+          fill="rgba(14, 165, 233, 0.42)"
+        />
+        <path
+          d="M0,74 C220,30 460,96 740,62 C1020,28 1240,86 1440,48 L1440,110 L0,110 Z"
+          fill="#0c4a6e"
+        />
+      </svg>
+    </div>
+
+    <div class="footer-ocean-body">
+      <div class="container footer-wide-container">
+        <!-- Top Quick Help Glassmorphism Card -->
+        <div class="footer-help-glass reveal-on-scroll">
+          <div class="footer-help-copy">
+            <span class="footer-help-tag">💧 Instant Support • Balidih</span>
+            <h3>Jaldi Paani Chahiye ya Koi Sawaal Hai?</h3>
+          </div>
+          <a href="tel:+919798093596" class="btn-footer-call-glow">
+            📞 Jeeshan Ali ko Call Karein
+          </a>
         </div>
-        <p class="footer-desc">Har Boond Mein Shuddhata — Owned &amp; Managed by <strong>Jeeshan Ali</strong>. Trusted daily 20L RO jars &amp; Shaadi bulk supply in Balidih.</p>
-      </div>
-      <div>
-        <h4>Plant Timings &amp; UPI Pay</h4>
-        <ul class="footer-list">
-          <li>Self-Pickup (₹10/jar): Morning – 11:00 PM (No Booking)</li>
-          <li>Home Delivery Tempo (₹20/jar): Morning &amp; Evening</li>
-          <li>Emergency 50+ Jars: After 11 PM (Call + UPI Advance)</li>
-          <li>PhonePe / GPay / Paytm UPI: <code>Q607690620@ybl</code></li>
-        </ul>
-      </div>
-      <div>
-        <h4>Contact Owner (Jeeshan Ali)</h4>
-        <ul class="footer-list">
-          <li>Plant: Near Balidih Railway Crossing, Jharkhand 827014</li>
-          <li>Call / Emergency / UPI: <a href="tel:+919798093596" class="footer-contact-link">📞 +91 97980 93596</a></li>
-          <li>Email: <a href="mailto:orders@pureaquabalidih.in" class="footer-contact-link">✉️ orders@pureaquabalidih.in</a></li>
-          <li>WhatsApp: <a href="https://wa.me/919798093596?text=Namaste%20Jeeshan%20Ali%20(Pure%20Aqua%20Balidih)%2C%20I%20would%20like%20to%20book%20a%2020L%20RO%20water%20jar." target="_blank" rel="noopener noreferrer" class="footer-contact-link">💬 Chat on WhatsApp</a></li>
-          <li><button type="button" class="footer-link-btn" id="footerOpenOwnerBtn">Open Owner Order Alerts &amp; Digital Khata →</button></li>
-        </ul>
+
+        <!-- 3 Smooth Collapsible Accordion Sections -->
+        <div class="footer-accordions reveal-on-scroll" id="footerAccordions">
+          <div class="footer-acc-item is-open">
+            <button type="button" class="footer-acc-trigger" aria-expanded="true" aria-controls="footerAccServices">
+              <span class="footer-acc-title">💧 Hamari Services</span>
+              <span class="footer-acc-icon" aria-hidden="true">−</span>
+            </button>
+            <div class="footer-acc-panel" id="footerAccServices">
+              <div class="footer-acc-content">
+                <ul class="footer-acc-list">
+                  <li><strong>₹10 Plant Pickup</strong> — Plant se khud 20L jar le jayein</li>
+                  <li><strong>₹20 Home Delivery</strong> — Ghar ke gate tak Tempo se delivery</li>
+                  <li><strong>Party &amp; Function Bulk Order</strong> — 100+ Jars pe <strong>10% OFF</strong> (₹18/jar)</li>
+                  <li><strong>Monthly Khata</strong> — Rozana customers ke liye aasan hisaab</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="footer-acc-item">
+            <button type="button" class="footer-acc-trigger" aria-expanded="false" aria-controls="footerAccAreas">
+              <span class="footer-acc-title">🚚 Delivery Areas</span>
+              <span class="footer-acc-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="footer-acc-panel" id="footerAccAreas">
+              <div class="footer-acc-content">
+                <p>
+                  <strong>Balidih Basti, Main Road, Railway Colony &amp; Nearby Areas</strong> — Kurmidih, Gorabali, Kundori aur BIADA Area mein rozana Tempo rounds.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="footer-acc-item">
+            <button type="button" class="footer-acc-trigger" aria-expanded="false" aria-controls="footerAccPlant">
+              <span class="footer-acc-title">📍 Plant Address &amp; Timing</span>
+              <span class="footer-acc-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="footer-acc-panel" id="footerAccPlant">
+              <div class="footer-acc-content">
+                <p>
+                  <strong>Pure Aqua RO Plant, Balidih</strong> (Near Balidih Railway Crossing, Main Road, Bokaro 827014) | <strong>Morning &amp; Evening Delivery Rounds</strong> (Plant khula: 6:00 AM – 11:00 PM)
+                </p>
+                <p class="footer-acc-phone">
+                  Direct Call: <a href="tel:+919798093596">+91 9798093596</a>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Non-Clickable We Accept Payment Badges -->
+        <div class="footer-payments reveal-on-scroll" aria-label="Accepted Payment Methods">
+          <span class="footer-payments-label">We Accept:</span>
+          <div class="footer-payment-badges">
+            <span class="payment-pill pay-phonepe">
+              <svg class="pay-logo-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="11" fill="#5F259F" />
+                <text x="12" y="16" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800" font-family="sans-serif">पे</text>
+              </svg>
+              <span>PhonePe</span>
+            </span>
+
+            <span class="payment-pill pay-paytm">
+              <svg class="pay-logo-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="5" width="20" height="14" rx="3.5" fill="#002970" />
+                <path d="M2 13.5 C7 10 15 10 22 13.5 L22 15.5 C22 17.4 20.4 19 18.5 19 L5.5 19 C3.6 19 2 17.4 2 15.5 Z" fill="#00BAF2" />
+                <circle cx="17.5" cy="9.5" r="1.4" fill="#FFFFFF" />
+              </svg>
+              <span><b class="paytm-pay">Pay</b><b class="paytm-tm">tm</b></span>
+            </span>
+
+            <span class="payment-pill pay-gpay">
+              <svg class="pay-logo-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21.8 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.5c-.2 1.2-.9 2.3-2 3v2.5h3.2c1.9-1.7 3.1-4.3 3.1-7.4z" fill="#4285F4" />
+                <path d="M12 22c2.7 0 5-.9 6.7-2.4l-3.2-2.5c-.9.6-2.1 1-3.5 1-2.7 0-5-1.8-5.8-4.3H2.9v2.6C4.6 19.8 8 22 12 22z" fill="#34A853" />
+                <path d="M6.2 13.8c-.2-.6-.3-1.2-.3-1.8s.1-1.2.3-1.8V7.6H2.9C2.3 8.9 2 10.4 2 12s.3 3.1.9 4.4l3.3-2.6z" fill="#FBBC05" />
+                <path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9C17 2.9 14.7 2 12 2 8 2 4.6 4.2 2.9 7.6l3.3 2.6c.8-2.5 3.1-4.3 5.8-4.3z" fill="#EA4335" />
+              </svg>
+              <span>GPay</span>
+            </span>
+
+            <span class="payment-pill pay-upi">
+              <svg class="pay-logo-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <polygon points="4,4 14,12 4,20 7.5,12" fill="#F37021" />
+                <polygon points="10,4 20,12 10,20 13.5,12" fill="#0B8043" />
+              </svg>
+              <span>Any UPI</span>
+            </span>
+
+            <span class="payment-pill pay-cash">
+              <svg class="pay-logo-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2" y="5" width="20" height="14" rx="2.8" fill="#16A34A" />
+                <rect x="4" y="7" width="16" height="10" rx="1.6" fill="none" stroke="#DCFCE7" stroke-width="1.2" />
+                <text x="12" y="15.3" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="800" font-family="sans-serif">₹</text>
+              </svg>
+              <span>Cash</span>
+            </span>
+          </div>
+        </div>
       </div>
     </div>
-    <div class="footer-bottom">
+
+    <!-- Bottom Dark Midnight Navy Copyright Strip -->
+    <div class="footer-copyright-bar">
       <div class="container">
-        <span>© 2026 Pure Aqua (Owner: Jeeshan Ali), Balidih, Jharkhand.</span>
-        <span>TDS: 80 ppm | pH: 7.4 | Hygienic &amp; Lab Tested</span>
+        <p class="copyright-main" id="secretCopyrightTrigger">© 2026 Pure Aqua Balidih. All Rights Reserved.</p>
+        <p class="copyright-sub">💧 Saaf Paani, Sahi Daam — Proudly Serving Balidih</p>
       </div>
     </div>
   </footer>
 
-  <!-- Floating WhatsApp Chat Button -->
-  <a href="https://wa.me/919798093596?text=Namaste%20Jeeshan%20Ali%20(Pure%20Aqua%20Balidih)!%20I%20want%20to%20enquire%20about%2020L%20RO%20Water%20Jar%20booking." target="_blank" rel="noopener noreferrer" class="floating-whatsapp-btn" id="floatingWhatsappBtn" aria-label="Chat with Pure Aqua on WhatsApp">
-    <span class="wa-bubble-icon" aria-hidden="true">💬</span>
-    <span class="wa-bubble-text">WhatsApp Jeeshan Ali</span>
-  </a>
-
-  <!-- Mobile Sticky Quick-Action Bar -->
-  <div class="mobile-sticky-bar" aria-label="Quick Actions">
-    <a href="#daily-booking" class="sticky-action">💧 Book ₹20 Jar</a>
-    <a href="tel:+919798093596" class="sticky-action sticky-emergency">🚨 Call +91 97980 93596</a>
-    <button type="button" class="sticky-action sticky-owner" id="stickyOwnerBtn">
-      🔔 Alerts (<span id="stickyAlertCount">0</span>)
-    </button>
+  <!-- 4. FLOATING BOTTOM-RIGHT CALL & WHATSAPP BUTTONS -->
+  <div class="floating-fab-stack" aria-label="Direct Call aur WhatsApp">
+    <a href="tel:+919798093596" class="fab-btn fab-call" aria-label="Jeeshan Ali ko Call karein">
+      <span>📞</span>
+      <span>Call Now</span>
+    </a>
+    <a href="https://wa.me/919798093596?text=Namaste%20Jeeshan%20Ali%20ji%2C%20mujhe%20Pure%20Aqua%2020L%20water%20jar%20mangwana%20hai." target="_blank" rel="noopener noreferrer" class="fab-btn fab-wa" aria-label="WhatsApp par message karein">
+      <span>💬</span>
+      <span>WhatsApp</span>
+    </a>
   </div>
 
-  <!-- Live Pop-up Toast Container -->
+  <!-- Live Toast Container -->
   <div class="toast-stack" id="toastStack" aria-live="assertive"></div>
 
-  <!-- 6. OWNER LIVE POP-UP ALERT DASHBOARD & DIGITAL KHATA DRAWER -->
+  <!-- Secret 4-Digit PIN Lock Modal (Opened via 5 taps on copyright text) -->
+  <div class="modal-backdrop" id="ownerPinBackdrop" hidden></div>
+  <div class="modal-dialog modal-pin-lock" id="ownerPinModal" role="dialog" aria-modal="true" aria-labelledby="ownerPinTitle" hidden>
+    <div class="slip-receipt-head">
+      <div>
+        <span class="slip-eyebrow">PURE AQUA BALIDIH • PRIVATE ACCESS</span>
+        <h3 id="ownerPinTitle">🔒 Owner Login</h3>
+      </div>
+      <button type="button" class="drawer-close" id="closeOwnerPinBtn" aria-label="Band karein">✕</button>
+    </div>
+    <form class="modal-body" id="ownerPinForm" novalidate>
+      <p class="muted-text" style="margin:0 0 12px;">Live Control &amp; Khata kholne ke liye apna 4-digit PIN daalein:</p>
+      <div class="form-group">
+        <label for="ownerPinInput">4-Digit Owner PIN *</label>
+        <input
+          type="password"
+          id="ownerPinInput"
+          class="pin-input-box"
+          inputmode="numeric"
+          maxlength="4"
+          pattern="[0-9]{4}"
+          placeholder="••••"
+          autocomplete="off"
+          required
+        />
+      </div>
+      <div class="form-feedback error" id="ownerPinError" role="alert" hidden></div>
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:14px;">🔓 Unlock Owner Panel</button>
+    </form>
+  </div>
+
+  <!-- Hidden Owner Control, Alerts & Digital Khata Drawer -->
   <div class="drawer-backdrop" id="ownerDrawerBackdrop" hidden></div>
   <aside class="owner-drawer" id="ownerDrawer" role="dialog" aria-modal="true" aria-labelledby="ownerDrawerTitle" hidden>
     <div class="drawer-header">
       <div>
         <span class="drawer-eyebrow">Owner: Jeeshan Ali • Pure Aqua Balidih</span>
-        <h2 id="ownerDrawerTitle">Owner Order Alerts &amp; Digital Khata</h2>
+        <h2 id="ownerDrawerTitle">Live Control &amp; Khata</h2>
       </div>
-      <button type="button" class="drawer-close" id="closeOwnerDrawerBtn" aria-label="Close Owner Dashboard">✕</button>
+      <button type="button" class="drawer-close" id="closeOwnerDrawerBtn" aria-label="Band karein">✕</button>
     </div>
 
-    <!-- Drawer Tabs -->
     <div class="drawer-tabs" role="tablist">
-      <button type="button" class="drawer-tab active" data-tab="alerts" role="tab" aria-selected="true">
-        Live Order Alerts <span class="tab-pill" id="tabAlertsCount">0</span>
+      <button type="button" class="drawer-tab active" data-tab="tempo" role="tab" aria-selected="true">
+        📡 Live Control
+      </button>
+      <button type="button" class="drawer-tab" data-tab="alerts" role="tab" aria-selected="false">
+        Orders <span class="tab-pill" id="tabAlertsCount">0</span>
       </button>
       <button type="button" class="drawer-tab" data-tab="khata" role="tab" aria-selected="false">
-        Digital Khata (Today)
+        Khata
       </button>
     </div>
 
-    <!-- Tab 1: Live Order Alerts -->
-    <div class="drawer-body" id="alertsTabPanel">
-      <div class="alert-filters">
-        <button type="button" class="filter-chip active" data-filter="all">All</button>
-        <button type="button" class="filter-chip" data-filter="pending_call">Pending Call</button>
-        <button type="button" class="filter-chip" data-filter="ready_tempo">Ready for Tempo</button>
-        <button type="button" class="filter-chip" data-filter="delivered">Delivered</button>
-      </div>
-      <div class="rejected-counter-bar" id="rejectedCounterBar" hidden></div>
-      <div class="orders-feed" id="ownerOrdersFeed">
-        <!-- Populated dynamically by app.js -->
+    <!-- Tab 1: Firebase Live Status & TDS Control -->
+    <div class="drawer-body" id="tempoTabPanel">
+      <div class="tempo-control-card">
+        <div class="firebase-conn-badge" id="firebaseConnBadge">🟡 Local Fallback Active (Firebase keys app.js mein daalein)</div>
+
+        <div class="field-label" style="margin-top:12px;">Status Mode Chunein:</div>
+        <div class="live-mode-toggle" role="tablist" aria-label="Live Status Mode">
+          <button type="button" class="live-mode-btn active" id="liveModeAutoBtn" data-live-mode="auto" role="tab" aria-selected="true">
+            ⏱️ Auto Mode (IST Time)
+          </button>
+          <button type="button" class="live-mode-btn" id="liveModeManualBtn" data-live-mode="manual" role="tab" aria-selected="false">
+            ✏️ Manual Live Mode
+          </button>
+        </div>
+
+        <div class="ist-auto-preview-box" id="istAutoPreviewBox">
+          <strong>Auto IST Schedule:</strong>
+          <p>7–11 AM: Morning Round • 4–8 PM: Evening Round • 9 PM–6 AM: Plant Closed</p>
+          <small id="istCurrentPreviewText">Live preview loading...</small>
+        </div>
+
+        <div id="manualLiveControls" hidden>
+          <div class="tempo-presets-wrap" style="margin-top:12px;">
+            <span class="field-label">Quick Presets (1 Tap):</span>
+            <div class="pill-group">
+              <button type="button" class="choice-pill tempo-preset-btn" data-msg="🟢 Tempo Main Road pe hai">🟢 Tempo Main Road pe hai</button>
+              <button type="button" class="choice-pill tempo-preset-btn" data-msg="🟢 Railway Colony route pe hai">🟢 Railway Colony route pe hai</button>
+              <button type="button" class="choice-pill tempo-preset-btn" data-msg="🔴 Aaj Plant Band Hai">🔴 Aaj Plant Band Hai</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin:12px 0;">
+            <label for="ownerTempoInput">Custom Live Message:</label>
+            <input type="text" id="ownerTempoInput" placeholder="Jaise: 🟢 Tempo Kurmidih route pe hai" />
+          </div>
+        </div>
+
+        <div class="form-group" style="margin:12px 0 14px;">
+          <label for="ownerTdsInput">Aaj ka TDS Number (Hero &amp; Lab Report):</label>
+          <input type="number" id="ownerTdsInput" min="10" max="500" value="78" placeholder="78" />
+        </div>
+
+        <div class="tempo-control-actions">
+          <button type="button" class="btn btn-whatsapp-cta btn-block" id="saveTempoStatusBtn">🚀 Save &amp; Update Live</button>
+        </div>
+
+        <div class="form-feedback" id="tempoControlFeedback" role="status" aria-live="polite" hidden></div>
       </div>
     </div>
 
-    <!-- Tab 2: Digital Khata -->
+    <div class="drawer-body" id="alertsTabPanel" hidden>
+      <div class="alert-filters">
+        <button type="button" class="filter-chip active" data-filter="all">Sabhi</button>
+        <button type="button" class="filter-chip" data-filter="pending_call">Call Baaki</button>
+        <button type="button" class="filter-chip" data-filter="ready_tempo">Tempo Ready</button>
+        <button type="button" class="filter-chip" data-filter="delivered">Delivered</button>
+      </div>
+      <div class="orders-feed" id="ownerOrdersFeed"></div>
+    </div>
+
     <div class="drawer-body" id="khataTabPanel" hidden>
       <div class="khata-summary-grid">
-        <div class="khata-stat">
-          <span>Total Jars Today</span>
-          <strong id="khataTotalJars">0</strong>
-        </div>
-        <div class="khata-stat">
-          <span>Today's Revenue</span>
-          <strong id="khataTotalRevenue">₹0</strong>
-        </div>
-        <div class="khata-stat">
-          <span>₹10 Pickup Jars</span>
-          <strong id="khataPickupJars">0</strong>
-        </div>
-        <div class="khata-stat">
-          <span>₹20 Delivery / Bulk</span>
-          <strong id="khataDeliveryJars">0</strong>
-        </div>
+        <div class="khata-stat"><span>Aaj ke Jars</span><strong id="khataTotalJars">0</strong></div>
+        <div class="khata-stat"><span>Aaj ki Kamai</span><strong id="khataTotalRevenue">₹0</strong></div>
+        <div class="khata-stat"><span>Delivery Jars</span><strong id="khataDeliveryJars">0</strong></div>
+        <div class="khata-stat"><span>Pickup Jars</span><strong id="khataPickupJars">0</strong></div>
       </div>
 
-      <div class="khata-section-title">
-        <h3>Today's Ledger Entries</h3>
-        <button type="button" class="btn-reset-demo" id="resetDemoDataBtn">Reset Demo Data</button>
-      </div>
-
-      <div class="owner-master-key-box">
-        👑 <strong>Owner Master Khata Access:</strong> Master ID: <code>PUREAQUA-MASTER</code> • Master PIN: <code>8074</code> (Private — sirf aapke liye)<br/>
-        📲 <strong>Silent Background WhatsApp Alerts (+91 97980 93596):</strong> Customer submit karte hi WhatsApp auto-open hota hai. Bina customer click kiye silent background alert ke liye Vercel → Settings → Environment Variables mein <code>CALLMEBOT_APIKEY</code> add karein.
+      <div class="khata-section-head">
+        <h3>Aaj ka Ledger</h3>
+        <button type="button" class="btn-reset-demo" id="resetDemoDataBtn">Demo Data Reset</button>
       </div>
 
       <div class="khata-table-wrap">
@@ -1059,161 +917,92 @@
           <thead>
             <tr>
               <th>Customer</th>
-              <th>Mode</th>
+              <th>Type</th>
               <th>Jars</th>
-              <th>Amount</th>
+              <th>Bill</th>
               <th>Status</th>
             </tr>
           </thead>
-          <tbody id="khataTableBody">
-            <!-- Populated dynamically -->
-          </tbody>
+          <tbody id="khataTableBody"></tbody>
         </table>
       </div>
     </div>
   </aside>
 
-  <!-- FSSAI & Lab Report Modal -->
+  <!-- Realistic Certified Water Quality Lab Report Modal -->
   <div class="modal-backdrop" id="labModalBackdrop" hidden></div>
-  <div class="modal-dialog" id="labReportModal" role="dialog" aria-modal="true" aria-labelledby="labModalTitle" hidden>
-    <div class="modal-header">
+  <div class="modal-dialog modal-lab-cert" id="labReportModal" role="dialog" aria-modal="true" aria-labelledby="labModalTitle" hidden>
+    <div class="lab-cert-header">
       <div>
-        <span class="modal-eyebrow">Certified Water Quality Report</span>
-        <h3 id="labModalTitle">FSSAI &amp; NABL Lab Test Report — Pure Aqua, Balidih</h3>
+        <span class="lab-cert-eyebrow">CERTIFIED DRINKING WATER TEST REPORT • BIS IS 14543</span>
+        <h3 id="labModalTitle">Pure Aqua RO Plant — Quality Certificate</h3>
       </div>
-      <button type="button" class="drawer-close" id="closeLabModalBtn" aria-label="Close Lab Report">✕</button>
+      <button type="button" class="drawer-close" id="closeLabModalBtn" aria-label="Band karein">✕</button>
     </div>
     <div class="modal-body">
-      <div class="report-meta-grid">
-        <div><small>FSSAI Reg. No.</small><strong>21124056000842</strong></div>
-        <div><small>BIS Standard</small><strong>IS 14543 Packaged RO</strong></div>
-        <div><small>Sample Source</small><strong>Pure Aqua Plant, Balidih</strong></div>
-        <div><small>Test Status</small><strong class="status-pass">100% PASS • SAFE</strong></div>
+      <div class="lab-cert-meta">
+        <div><span>Lab Ref No.</span><strong>JH-BOK/PA-078</strong></div>
+        <div><span>Test Date</span><strong id="labReportDate">Today</strong></div>
+        <div><span>FSSAI Reg.</span><strong>21124056000842</strong></div>
+        <div class="lab-stamp-wrap"><span class="lab-cert-stamp">✔ CERTIFIED SAFE</span></div>
       </div>
 
       <table class="lab-table">
         <thead>
           <tr>
-            <th>Parameter</th>
-            <th>Pure Aqua Result</th>
-            <th>Permissible Limit</th>
-            <th>Status</th>
+            <th>Test Parameter</th>
+            <th>Pure Aqua</th>
+            <th>BIS Limit</th>
+            <th>Result</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td>Total Dissolved Solids (TDS)</td><td><strong>80 ppm</strong></td><td>50 – 500 ppm</td><td class="status-pass">Optimal</td></tr>
-          <tr><td>pH Level (at 25°C)</td><td><strong>7.4</strong></td><td>6.5 – 8.5</td><td class="status-pass">Balanced</td></tr>
-          <tr><td>Total Hardness (as CaCO₃)</td><td><strong>34 mg/L</strong></td><td>Max 200 mg/L</td><td class="status-pass">Pass</td></tr>
-          <tr><td>E. coli &amp; Coliform Bacteria</td><td><strong>Absent / 100ml</strong></td><td>Absent</td><td class="status-pass">100% Hygienic</td></tr>
-          <tr><td>Heavy Metals (Lead / Arsenic)</td><td><strong>Not Detected</strong></td><td>Below Detectable</td><td class="status-pass">Safe</td></tr>
+          <tr><td>Total Dissolved Solids (TDS)</td><td id="labModalTdsCell"><strong>78 ppm</strong></td><td>50 – 500 ppm</td><td class="status-pass">Optimal (Meetha)</td></tr>
+          <tr><td>pH Level (25°C)</td><td><strong>7.4</strong></td><td>6.5 – 8.5</td><td class="status-pass">Balanced</td></tr>
+          <tr><td>Turbidity (Saafpan)</td><td><strong>0.18 NTU</strong></td><td>Max 1.0 NTU</td><td class="status-pass">Crystal Clear</td></tr>
+          <tr><td>Total Hardness (CaCO₃)</td><td><strong>32 mg/L</strong></td><td>Max 200 mg/L</td><td class="status-pass">Soft Water</td></tr>
+          <tr><td>E. Coli &amp; Coliform Bacteria</td><td><strong>Absent / 100ml</strong></td><td>Absent</td><td class="status-pass">100% Hygienic</td></tr>
+          <tr><td>Heavy Metals (Lead / Arsenic)</td><td><strong>Not Detected</strong></td><td>Nil</td><td class="status-pass">Pass • Safe</td></tr>
         </tbody>
       </table>
 
-      <div class="modal-footer-note">
-        <span>Tested daily in-house via calibrated digital TDS/pH meters &amp; quarterly NABL lab audit.</span>
-        <button type="button" class="btn btn-primary btn-sm" id="closeLabModalOkBtn">Done</button>
+      <div class="lab-cert-footer">
+        <div class="lab-sign-block">
+          <strong>Quality Verified • Balidih RO Plant</strong>
+          <small>Sample Source: Automated RO + UV + Mineralizer Bay (Near Balidih Rly Crossing)</small>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="closeLabModalOkBtn">Band Karein</button>
       </div>
     </div>
   </div>
 
-  <!-- Emergency 50+ Jars + UPI Advance Modal -->
-  <div class="modal-backdrop" id="emergencyModalBackdrop" hidden></div>
-  <div class="modal-dialog" id="emergencyModal" role="dialog" aria-modal="true" aria-labelledby="emergencyModalTitle" hidden>
-    <div class="modal-header emergency-modal-head">
+  <!-- Digital Order Slip Receipt Modal -->
+  <div class="modal-backdrop" id="orderSlipBackdrop" hidden></div>
+  <div class="modal-dialog modal-order-slip" id="orderSlipModal" role="dialog" aria-modal="true" aria-labelledby="orderSlipTitle" hidden>
+    <div class="slip-receipt-head">
       <div>
-        <span class="modal-eyebrow">After 11:00 PM • Urgent Dispatch</span>
-        <h3 id="emergencyModalTitle">🚨 Late-Night Emergency Bulk Request (50+ Jars)</h3>
+        <span class="slip-eyebrow">PURE AQUA BALIDIH • DIGITAL ORDER SLIP</span>
+        <h3 id="orderSlipTitle">Order Summary <span class="slip-order-id" id="slipOrderIdBadge">#PA-000</span></h3>
       </div>
-      <button type="button" class="drawer-close" id="closeEmergencyModalBtn" aria-label="Close Emergency Modal">✕</button>
+      <button type="button" class="drawer-close" id="closeOrderSlipBtn" aria-label="Band karein">✕</button>
     </div>
-    <div class="modal-body">
-      <div class="upi-box upi-box-with-qr">
-        <div class="modal-qr-wrap">
-          <img src="assets/phonepe-qr.jpg" alt="PhonePe Scan and Pay QR for Jeeshan Ali" />
-        </div>
-        <div>
-          <strong>Step 1: Scan QR or Pay Advance via PhonePe / GPay / Paytm</strong>
-          <p>Owner Name: <strong>Jeeshan Ali</strong></p>
-          <p>UPI ID: <code>Q607690620@ybl</code> <button type="button" class="btn-copy-upi dark-copy" id="copyModalUpiBtn">Copy</button></p>
-          <p>PhonePe / Paytm / GPay: <strong>+91 97980 93596</strong></p>
-          <a href="upi://pay?pa=Q607690620@ybl&pn=Jeeshan%20Ali%20Pure%20Aqua&cu=INR" class="btn btn-aqua btn-sm" style="margin-top:6px;">
-            💳 Pay via UPI App
-          </a>
-        </div>
+    <div class="modal-body slip-receipt-body">
+      <div class="slip-rows" id="orderSlipDetails"></div>
+      <div class="slip-total-banner">
+        <span>Total Payable</span>
+        <strong id="slipTotalAmount">₹20</strong>
       </div>
-
-      <form id="emergencyOrderForm" class="pure-form" novalidate>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="emgName">Contact Name *</label>
-            <input type="text" id="emgName" placeholder="e.g. Vikash Singh" required />
-          </div>
-          <div class="form-group">
-            <label for="emgPhone">Phone Number *</label>
-            <input type="tel" id="emgPhone" placeholder="10-digit mobile" required />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="emgJars">Jars Needed (Min 50) *</label>
-            <input type="number" id="emgJars" min="50" max="500" value="60" required />
-          </div>
-          <div class="form-group">
-            <label for="emgUpiRef">UPI / Advance Ref (Optional)</label>
-            <input type="text" id="emgUpiRef" placeholder="e.g. ₹500 Paid via PhonePe" />
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="emgVenue">Urgent Delivery Venue (Balidih) *</label>
-          <input type="text" id="emgVenue" placeholder="Shaadi Mandap / Colony / Landmark" required />
-        </div>
-        <button type="submit" class="btn btn-emergency btn-block btn-lg">
-          Send Instant Emergency Alert to Owner
+      <div class="slip-modal-actions">
+        <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp-cta btn-block btn-lg" id="confirmSlipWaBtn">
+          💬 Confirm &amp; WhatsApp Pe Bhejein
+        </a>
+        <button type="button" class="btn btn-outline btn-block btn-sm" id="editOrderSlipBtn">
+          ✏️ Details Badlein
         </button>
-      </form>
+      </div>
     </div>
   </div>
 
-  <!-- Anti-Fake OTP & Human Verification Modal -->
-  <div class="modal-backdrop" id="otpModalBackdrop" hidden></div>
-  <div class="modal-dialog" id="otpVerifyModal" role="dialog" aria-modal="true" aria-labelledby="otpModalTitle" hidden>
-    <div class="modal-header">
-      <div>
-        <span class="modal-eyebrow">Anti-Fake Protection • Step A</span>
-        <h3 id="otpModalTitle">🔐 Verify Mobile Number &amp; Human Check</h3>
-      </div>
-      <button type="button" class="drawer-close" id="closeOtpModalBtn" aria-label="Close Verification Modal">✕</button>
-    </div>
-    <div class="modal-body">
-      <div class="otp-sms-preview" id="otpSmsPreview">
-        <div>
-          <strong>Demo SMS OTP Sent to <span id="otpTargetPhone">+91 —</span></strong>
-          <p>Use verification code: <code class="otp-code-pill" id="otpDemoCodeDisplay">0000</code></p>
-        </div>
-        <button type="button" class="btn btn-sm btn-primary" id="resendOtpBtn">Resend OTP</button>
-      </div>
-
-      <form id="otpVerifyForm" class="pure-form" novalidate>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="otpInput">Enter 4-Digit OTP *</label>
-            <input type="text" id="otpInput" inputmode="numeric" maxlength="4" placeholder="4-digit OTP" required />
-          </div>
-          <div class="form-group">
-            <label for="humanCaptchaInput">Human Check: <strong id="humanCaptchaQuestion">4 + 3 = ?</strong> *</label>
-            <input type="number" id="humanCaptchaInput" placeholder="Enter answer" required />
-          </div>
-        </div>
-
-        <div class="form-feedback error" id="otpErrorFeedback" hidden></div>
-
-        <button type="submit" class="btn btn-primary btn-block btn-lg">
-          Verify &amp; Place Order (Pending Call Confirmation)
-        </button>
-      </form>
-    </div>
-  </div>
-
-  <script src="app.js"></script>
+  <script src="app.js?v=20261210o"></script>
 </body>
 </html>

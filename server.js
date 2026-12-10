@@ -36,7 +36,10 @@ const server = http.createServer((req, res) => {
     }
 
     const ext = path.extname(resolvedPath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    res.writeHead(200, {
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'Cache-Control': 'no-store, no-cache, must-revalidate'
+    });
     res.end(data);
   });
 });

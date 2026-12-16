@@ -1,22 +1,25 @@
-# Pure Aqua — Balidih, Jharkhand
+# Pure Aqua Balidih
 
-Trusted 20-liter RO drinking water jar plant in **Balidih, Bokaro, Jharkhand** (*Har Boond Mein Shuddhata*).
+Pure Aqua is a 20-liter RO drinking water service website for Balidih, Bokaro, Jharkhand. It runs on the Next.js App Router with React and Tailwind CSS. The original page content and browser interactions are retained in the Next.js app so the site keeps its existing look and behavior.
 
-- **Owner:** Jeeshan Ali
-- **Phone / WhatsApp / PhonePe / GPay / Paytm:** `+91 97980 93596`
-- **UPI ID:** `Q607690620@ybl`
-- **TDS / pH:** `80 ppm | pH 7.4 | Hygienic & Lab Tested`
+## Run locally
 
-## Features
-- Walk-In Self-Pickup (`₹10/jar`, Morning to 11:00 PM — No booking required)
-- Tempo Home Delivery (`₹20/jar` — *Aaj Chahiye / Tempo Nikal Gaya* booking with GPS location pin & Balidih zone check)
-- Shaadi, Party & Late-Night Emergency Bulk Booking (`50+ to 200+ Jars`) with interactive Event Jar Calculator & official PhonePe Scan & Pay QR
-- Anti-Fake OTP + Human Verification, WhatsApp Proof-of-Number order formatting, Owner Confirmation Dashboard (`Pending Call Confirmation` → `Verified & Ready for Tempo` → `Delivered`), & Digital Khata
-- Private Customer Monthly Khata (OTP Locked) & Owner Master Access (`Master ID`)
-- 5-Step Purification Pipeline (`RO + UV + UF + Mineralizer + Ozone`), FSSAI & NABL Lab Report Modal, and Customer Feedback & Service Rating
-
-## Local Preview
 ```bash
-node server.js
+npm install
+npm run dev
 ```
-Then open `http://localhost:5180`.
+
+Open http://localhost:3000. For a production build, run `npm run build`, then `npm start`.
+
+## Project structure
+
+- `app/page.jsx` is the Next.js route and `app/HomeExperience.jsx` contains the site as JSX.
+- `app/site-interactions.js` retains the original browser interactions.
+- `app/` contains the Tailwind entry point, original visual styles, and API route.
+- `public/assets/` contains the original images.
+
+The notification endpoint optionally uses `CALLMEBOT_APIKEY` and `OWNER_WEBHOOK_URL` environment variables.
+
+Owner: Jeeshan Ali  
+Phone / WhatsApp: +91 97980 93596  
+UPI ID: `Q607690620@ybl`

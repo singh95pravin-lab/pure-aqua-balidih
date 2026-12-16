@@ -1,6 +1,5 @@
 {
-  "framework": null,
-  "cleanUrls": true,
+  "framework": "nextjs",
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": ".next"
 }

@@ -5,3 +5,8 @@ dist/
 .DS_Store
 Thumbs.db
 Pure aqua
+
+.next/
+.next-dev/
+.env*.local
+out/

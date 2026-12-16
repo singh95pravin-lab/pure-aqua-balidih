@@ -5,23 +5,11 @@
 (() => {
   'use strict';
 
-  // =========================================================================
-  // FIREBASE CONFIG — Apne Firebase Project ki Keys yahan paste karein
-  // (Jab tak keys nahi daali hain, website Auto IST + Local mode par chalegi)
-  // =========================================================================
-  const firebaseConfig = {
-    apiKey: 'AIzaSyBzz97oGxIOQAb3wKWUnqgEoTYVfQjr-sc',
-    authDomain: 'pure-aqua-balidih.firebaseapp.com',
-    projectId: 'pure-aqua-balidih',
-    storageBucket: 'pure-aqua-balidih.firebasestorage.app',
-    messagingSenderId: '234696357366',
-    appId: '1:234696357366:web:db5780c5f0b832ec8e83d7'
-  };
-
   const STORAGE_KEY = 'pure_aqua_balidih_orders_v3';
   const LAST_ORDER_KEY = 'pure_aqua_last_order_v1';
   const HOME_ADDR_KEY = 'pure_aqua_home_addr_v1';
   const TEMPO_STATUS_KEY = 'pure_aqua_tempo_status_v2';
+  const SETTINGS_KEY = 'pure_aqua_site_settings_v1';
   const COOLDOWN_KEY = 'pure_aqua_last_submit_ts';
   const COOLDOWN_MS = 3 * 60 * 1000;
   const OWNER_WHATSAPP = '919798093596';
@@ -29,58 +17,66 @@
   const OWNER_PIN = '2026';
   const DEFAULT_TDS = 78;
 
-  const INITIAL_DEMO_ORDERS = [
-    {
-      id: 'PA-2041',
-      customerName: 'Sanjay Mahato',
-      phone: '9835144210',
-      mode: 'delivery',
-      modeLabel: '₹20 Delivery',
-      address: 'Balidih Basti & Main Road — H.No 14',
-      landmark: 'Durga Mandir Chowk ke paas',
-      slot: 'Agla Tempo Round (4:30 PM)',
-      gpsLink: 'https://maps.google.com/?q=23.6704,86.0841',
-      jars: 2,
-      amount: 40,
-      status: 'pending_call',
-      createdAt: '08:15 AM'
-    },
-    {
-      id: 'PA-2042',
-      customerName: 'Rakesh Kumar',
-      phone: '9431177820',
-      mode: 'pickup',
-      modeLabel: '₹10 Pickup',
-      address: 'Plant Self-Pickup, Balidih',
-      landmark: 'Balidih Railway Crossing',
-      slot: 'Subah / Shaam Plant Counter',
-      gpsLink: 'https://maps.google.com/?q=23.6693,86.0825',
-      jars: 3,
-      amount: 30,
-      status: 'ready_tempo',
-      createdAt: '11:40 AM'
-    },
-    {
-      id: 'PA-2043',
-      customerName: 'Tiwari Marriage Hall',
-      phone: '9123488109',
-      mode: 'bulk',
-      modeLabel: 'Bulk (10% OFF)',
-      address: 'Kurmidih / Gorabali — Tiwari Utsav Vatika',
-      landmark: 'Shaadi / Barat / Reception',
-      slot: 'Date: 2026-12-14',
-      gpsLink: 'https://maps.google.com/?q=23.6751,86.0912',
-      jars: 150,
-      amount: 2700,
-      status: 'pending_call',
-      createdAt: '01:20 PM'
+  const DEFAULT_SITE_CONFIG = {
+    brandTitle: 'Pure Aqua',
+    ownerName: 'Jeeshan Ali',
+    phone: '9798093596',
+    upiId: 'Q607690620@ybl',
+    adminPin: '2026',
+    offerEnabled: false,
+    offerTag: '🪔 DIWALI OFFER',
+    offerText: 'Diwali Special: 100+ Jars booking par extra chhoot & muft delivery!',
+    heroSlogan: 'Saaf Paani, Sahi Daam — Pure Aqua Balidih ka Naam!',
+    servingBadge: '📍 Currently Serving in Balidih & Nearby Areas',
+    heroSubText:
+      'Balidih ke ghar, dukaan aur har tarah ke party-function ke liye rozana fresh aur thanda 20L RO jar — seedhe plant se bharwayein ya Tempo se ghar mangwayein.',
+    plantPickupRate: 10,
+    homeDeliveryRate: 20,
+    bulkDiscountPercent: 10,
+    bulkDiscountMinJars: 100,
+    deliveryAreas: [
+      'Balidih Basti',
+      'Main Road',
+      'Railway Colony',
+      'Station Road',
+      'Kurmidih / Gorabali',
+      'BIADA Industrial Area',
+      'Kundori / Sector Border'
+    ],
+    plantAddress: 'Near Balidih Railway Crossing, Main Road, Bokaro 827014',
+    plantTiming: 'Morning & Evening Delivery Rounds (Plant khula: 6:00 AM – 11:00 PM)',
+    footerHelpTitle: 'Jaldi Paani Chahiye ya Koi Sawaal Hai?',
+    showHeroVideo: true,
+    showBulkCalculator: true,
+    showTempoRoute: true
+  };
+
+  function getSiteConfig() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return { ...DEFAULT_SITE_CONFIG };
+      const parsed = JSON.parse(raw);
+      return {
+        ...DEFAULT_SITE_CONFIG,
+        ...parsed,
+        plantPickupRate: Math.max(1, Number(parsed?.plantPickupRate) || 10),
+        homeDeliveryRate: Math.max(1, Number(parsed?.homeDeliveryRate) || 20),
+        bulkDiscountPercent: Math.min(80, Math.max(0, Number(parsed?.bulkDiscountPercent ?? 10))),
+        bulkDiscountMinJars: Math.max(10, Number(parsed?.bulkDiscountMinJars) || 100),
+        phone: String(parsed?.phone || '9798093596').replace(/\D/g, '').slice(-10) || '9798093596',
+        deliveryAreas:
+          Array.isArray(parsed?.deliveryAreas) && parsed.deliveryAreas.length > 0
+            ? parsed.deliveryAreas
+            : [...DEFAULT_SITE_CONFIG.deliveryAreas]
+      };
+    } catch (_) {
+      return { ...DEFAULT_SITE_CONFIG };
     }
-  ];
+  }
 
   // App State
   let orders = loadOrders();
   let orderMode = 'delivery'; // 'delivery' | 'bulk'
-  let khaliJarReturn = 'Haan'; // 'Haan' | 'Nahi, naya chahiye'
   let locationMode = 'home'; // 'gps' | 'home'
   let gpsCoordsLink = '';
   let paymentMethod = '📱 UPI';
@@ -152,6 +148,27 @@
   const confirmSlipWaBtn = document.getElementById('confirmSlipWaBtn');
   const editOrderSlipBtn = document.getElementById('editOrderSlipBtn');
   const closeOrderSlipBtn = document.getElementById('closeOrderSlipBtn');
+  const slipSummaryView = document.getElementById('slipSummaryView');
+  const slipGatewayView = document.getElementById('slipGatewayView');
+  const slipPaidSuccessView = document.getElementById('slipPaidSuccessView');
+  const payOnlineGatewayBtn = document.getElementById('payOnlineGatewayBtn');
+  const gatewayModeBadge = document.getElementById('gatewayModeBadge');
+  const gatewayPayAmount = document.getElementById('gatewayPayAmount');
+  const gatewayUpiAppLink = document.getElementById('gatewayUpiAppLink');
+  const gatewayUtrInput = document.getElementById('gatewayUtrInput');
+  const verifyUtrBtn = document.getElementById('verifyUtrBtn');
+  const gatewayErrorBox = document.getElementById('gatewayErrorBox');
+  const gatewayDemoTestBox = document.getElementById('gatewayDemoTestBox');
+  const demoGatewayPayBtn = document.getElementById('demoGatewayPayBtn');
+  const backToSlipSummaryBtn = document.getElementById('backToSlipSummaryBtn');
+  const paidReceiptBanner = document.getElementById('paidReceiptBanner');
+  const paidReceiptTitle = document.getElementById('paidReceiptTitle');
+  const paidReceiptSubtitle = document.getElementById('paidReceiptSubtitle');
+  const paidReceiptRows = document.getElementById('paidReceiptRows');
+  const paidReceiptWaLink = document.getElementById('paidReceiptWaLink');
+  const printPaidReceiptBtn = document.getElementById('printPaidReceiptBtn');
+  const donePaidReceiptBtn = document.getElementById('donePaidReceiptBtn');
+  let activeGatewaySession = null;
 
   // Secret Owner Live Control, PIN Lock & Lab Modal
   const tempoStatusStrip = document.getElementById('tempoStatusStrip');
@@ -176,7 +193,7 @@
   const khataTabPanel = document.getElementById('khataTabPanel');
   const tempoTabPanel = document.getElementById('tempoTabPanel');
 
-  const firebaseConnBadge = document.getElementById('firebaseConnBadge');
+  const liveModeBadge = document.getElementById('firebaseConnBadge');
   const liveModeAutoBtn = document.getElementById('liveModeAutoBtn');
   const liveModeManualBtn = document.getElementById('liveModeManualBtn');
   const istAutoPreviewBox = document.getElementById('istAutoPreviewBox');
@@ -193,7 +210,6 @@
   const khataDeliveryJars = document.getElementById('khataDeliveryJars');
   const khataPickupJars = document.getElementById('khataPickupJars');
   const khataTableBody = document.getElementById('khataTableBody');
-  const resetDemoDataBtn = document.getElementById('resetDemoDataBtn');
   const toastStack = document.getElementById('toastStack');
 
   const labReportModal = document.getElementById('labReportModal');
@@ -202,14 +218,172 @@
   const closeLabModalBtn = document.getElementById('closeLabModalBtn');
   const closeLabModalOkBtn = document.getElementById('closeLabModalOkBtn');
 
-  let firestoreApi = null;
   let currentLiveState = { mode: 'auto', message: '', tds: DEFAULT_TDS };
   let editorLiveMode = 'auto';
+  let refreshBulkCalculatorFn = null;
+
+  function applySiteSettingsToDom() {
+    const cfg = getSiteConfig();
+    const deliveryRate = cfg.homeDeliveryRate;
+    const pickupRate = cfg.plantPickupRate;
+    const discPct = cfg.bulkDiscountPercent;
+    const minBulk = cfg.bulkDiscountMinJars;
+    const bulkRate = Math.round(deliveryRate * (1 - discPct / 100));
+    const telHref = `tel:+91${cfg.phone}`;
+    const displayPhone = `+91 ${cfg.phone}`;
+    const ownerUpi = cfg.upiId || OWNER_UPI_ID;
+
+    // 1. Hero Offer Banner
+    const offerBanner = document.getElementById('heroOfferBanner');
+    const offerTag = document.getElementById('heroOfferTag');
+    const offerText = document.getElementById('heroOfferText');
+    if (offerBanner) offerBanner.hidden = !cfg.offerEnabled;
+    if (offerTag) offerTag.textContent = cfg.offerTag || '🎉 SPECIAL OFFER';
+    if (offerText) offerText.textContent = cfg.offerText || '';
+
+    // 2. Hero Texts
+    const sloganEl = document.getElementById('heroSloganText');
+    const locBadgeEl = document.getElementById('heroLocationBadgeText');
+    const subTextEl = document.getElementById('heroSubText');
+    if (sloganEl && cfg.heroSlogan) sloganEl.textContent = cfg.heroSlogan;
+    if (locBadgeEl && cfg.servingBadge) locBadgeEl.textContent = cfg.servingBadge;
+    if (subTextEl && cfg.heroSubText) subTextEl.textContent = cfg.heroSubText;
+
+    // 3. Phone & Owner Name Links
+    const headerPhone = document.getElementById('headerPhoneLink');
+    const heroCall = document.getElementById('heroCallBtn');
+    const footEmergency = document.getElementById('rateFootnoteEmergencyPhone');
+    const footerQuickCall = document.getElementById('footerQuickCallBtn');
+    const footerDirectCall = document.getElementById('footerDirectCallLink');
+    const fabCall = document.getElementById('fabCallBtn');
+    const fabWa = document.getElementById('fabWaBtn');
+    if (headerPhone) {
+      headerPhone.href = telHref;
+      headerPhone.textContent = `📞 ${displayPhone}`;
+    }
+    if (heroCall) heroCall.href = telHref;
+    if (footEmergency) {
+      footEmergency.href = telHref;
+      footEmergency.textContent = displayPhone;
+    }
+    if (footerQuickCall) {
+      footerQuickCall.href = telHref;
+      footerQuickCall.textContent = `📞 ${cfg.ownerName} ko Call Karein`;
+    }
+    if (footerDirectCall) {
+      footerDirectCall.href = telHref;
+      footerDirectCall.textContent = displayPhone;
+    }
+    if (fabCall) fabCall.href = telHref;
+    if (fabWa) {
+      fabWa.href = `https://wa.me/91${cfg.phone}?text=${encodeURIComponent(
+        `Namaste ${cfg.ownerName} ji, mujhe ${cfg.brandTitle} 20L water jar mangwana hai.`
+      )}`;
+    }
+
+    // 4. Rate Cards & Order Tabs
+    const rcPlant = document.getElementById('rateCardPlantPrice');
+    const rcDel = document.getElementById('rateCardDeliveryPrice');
+    const rcBulkChip = document.getElementById('rateCardBulkChip');
+    const rcBulkPrice = document.getElementById('rateCardBulkPrice');
+    const rcBulkDesc = document.getElementById('rateCardBulkDesc');
+    if (rcPlant) rcPlant.innerHTML = `₹${pickupRate} <span>/ jar</span>`;
+    if (rcDel) rcDel.innerHTML = `₹${deliveryRate} <span>/ jar</span>`;
+    if (rcBulkChip) {
+      rcBulkChip.textContent = discPct > 0 ? `🎉 ${discPct}% OFF • Bulk Order` : '🎉 Party & Function Bulk';
+    }
+    if (rcBulkPrice) rcBulkPrice.innerHTML = `₹${bulkRate} <span>/ jar*</span>`;
+    if (rcBulkDesc) {
+      rcBulkDesc.textContent =
+        discPct > 0
+          ? `Party, Puja, Bhandara, Office ya kisi bhi Function ke liye ${minBulk}+ Jars par automatic ${discPct}% OFF.`
+          : `Party, Puja, Bhandara, Office ya kisi bhi Function ke liye fast Bulk 20L Jar supply.`;
+    }
+    if (modeDeliveryBtn) modeDeliveryBtn.textContent = `🚚 Ghar Pe Delivery (₹${deliveryRate}/jar)`;
+    if (modeBulkBtn) {
+      modeBulkBtn.textContent =
+        discPct > 0
+          ? `🎉 Party / Function Bulk (${minBulk}+ pe ${discPct}% OFF)`
+          : `🎉 Party / Function Bulk (20+ Jars)`;
+    }
+
+    // 5. UPI Info Box in Form
+    const upiOwnerLine = document.getElementById('upiBoxOwnerLine');
+    const upiCode = document.getElementById('upiBoxCode');
+    const upiPayLink = document.getElementById('upiBoxPayLink');
+    if (upiOwnerLine) upiOwnerLine.innerHTML = `Owner: <strong>${escapeHtml(cfg.ownerName)}</strong> • No: <strong>${displayPhone}</strong>`;
+    if (upiCode) upiCode.textContent = ownerUpi;
+    if (upiPayLink) upiPayLink.href = `upi://pay?pa=${encodeURIComponent(ownerUpi)}&pn=${encodeURIComponent(`${cfg.ownerName} ${cfg.brandTitle}`)}&cu=INR`;
+
+    // 6. Delivery Areas Dropdown
+    if (custColonySelect && Array.isArray(cfg.deliveryAreas)) {
+      const prevVal = custColonySelect.value;
+      custColonySelect.innerHTML = cfg.deliveryAreas
+        .map((area) => `<option value="${escapeHtml(area)}">${escapeHtml(area)}</option>`)
+        .join('');
+      if (cfg.deliveryAreas.includes(prevVal)) custColonySelect.value = prevVal;
+    }
+
+    // 7. Bulk Calculator Labels
+    const bulkStripBadge = document.getElementById('bulkStripBadge');
+    const bulkSubText = document.getElementById('bulkSubText');
+    const bulkMinRangeLabel = document.getElementById('bulkMinRangeLabel');
+    if (bulkStripBadge) {
+      bulkStripBadge.textContent = discPct > 0 ? `${minBulk}+ pe ${discPct}% OFF` : `₹${deliveryRate}/jar`;
+    }
+    if (bulkSubText) {
+      bulkSubText.innerHTML =
+        discPct > 0
+          ? `${minBulk} ya usse zyada jar par apne aap <strong>${discPct}% OFF</strong> lag jayega.`
+          : `Function ya party ke liye jar quantity chunein (₹${deliveryRate}/jar).`;
+    }
+    if (bulkMinRangeLabel) {
+      bulkMinRangeLabel.textContent = discPct > 0 ? `${minBulk} (${discPct}% OFF)` : `${minBulk}`;
+    }
+
+    // 8. Footer Services & Info
+    const fHelp = document.getElementById('footerHelpHeading');
+    const fSrvPlant = document.getElementById('footerServicePlant');
+    const fSrvDel = document.getElementById('footerServiceDelivery');
+    const fSrvBulk = document.getElementById('footerServiceBulk');
+    const fAreas = document.getElementById('footerAccAreasText');
+    const fPlant = document.getElementById('footerAccPlantText');
+    if (fHelp && cfg.footerHelpTitle) fHelp.textContent = cfg.footerHelpTitle;
+    if (fSrvPlant) fSrvPlant.innerHTML = `<strong>₹${pickupRate} Plant Pickup</strong> — Plant se khud 20L jar le jayein`;
+    if (fSrvDel) fSrvDel.innerHTML = `<strong>₹${deliveryRate} Home Delivery</strong> — Ghar ke gate tak Tempo se delivery`;
+    if (fSrvBulk) {
+      fSrvBulk.innerHTML =
+        discPct > 0
+          ? `<strong>Party &amp; Function Bulk Order</strong> — ${minBulk}+ Jars pe <strong>${discPct}% OFF</strong> (₹${bulkRate}/jar)`
+          : `<strong>Party &amp; Function Bulk Order</strong> — ₹${bulkRate}/jar bulk supply`;
+    }
+    if (fAreas) {
+      fAreas.innerHTML = `<strong>${escapeHtml(cfg.deliveryAreas.join(', '))}</strong> mein rozana Tempo rounds.`;
+    }
+    if (fPlant) {
+      fPlant.innerHTML = `<strong>${escapeHtml(cfg.brandTitle)} RO Plant, Balidih</strong> (${escapeHtml(cfg.plantAddress)}) | <strong>${escapeHtml(cfg.plantTiming)}</strong>`;
+    }
+
+    // 9. Section Visibility Toggles
+    const videoCol = document.getElementById('heroVideoCol');
+    const bulkSec = document.getElementById('bulk-calculator');
+    const bulkWave = document.getElementById('bulkSectionWave');
+    const tempoSec = document.getElementById('tempo-route');
+    const tempoWave = document.getElementById('tempoSectionWave');
+    if (videoCol) videoCol.hidden = !cfg.showHeroVideo;
+    if (bulkSec) bulkSec.hidden = !cfg.showBulkCalculator;
+    if (bulkWave) bulkWave.hidden = !cfg.showBulkCalculator;
+    if (tempoSec) tempoSec.hidden = !cfg.showTempoRoute;
+    if (tempoWave) tempoWave.hidden = !cfg.showTempoRoute;
+
+    updateOrderPricing();
+    if (typeof refreshBulkCalculatorFn === 'function') refreshBulkCalculatorFn();
+  }
 
   function init() {
     setDefaultEventDate();
+    applySiteSettingsToDom();
     initLiveTempoStrip();
-    initFirebaseLiveSync();
     initPlayableWaterDrop();
     initHeroWaveTitle();
     initPurifyVideoClip();
@@ -226,6 +400,12 @@
     initFooterAccordions();
     updateOrderPricing();
     renderOwnerDashboard();
+
+    window.addEventListener('pureaqua:settings-updated', applySiteSettingsToDom);
+    window.addEventListener('storage', (ev) => {
+      if (ev.key === SETTINGS_KEY) applySiteSettingsToDom();
+      if (ev.key === TEMPO_STATUS_KEY) initLiveTempoStrip();
+    });
   }
 
   function loadOrders() {
@@ -238,7 +418,7 @@
     } catch (_) {
       // Fallback
     }
-    return [...INITIAL_DEMO_ORDERS];
+    return [];
   }
 
   function saveOrders() {
@@ -288,7 +468,7 @@
   }
 
   // =========================================================================
-  // LIVE TEMPO STRIP (AUTO IST CLOCK + FIREBASE FIRESTORE REAL-TIME SYNC)
+  // LIVE TEMPO STRIP (AUTO IST CLOCK + LOCAL BROWSER STORAGE SYNC)
   // =========================================================================
   function getAutoIstStatus() {
     const utcMs = Date.now() + new Date().getTimezoneOffset() * 60000;
@@ -352,74 +532,12 @@
     if (labModalTdsCell) {
       labModalTdsCell.innerHTML = `<strong>${safeState.tds} ppm</strong>`;
     }
-  }
-
-  function isFirebaseConfigured() {
-    return (
-      firebaseConfig &&
-      typeof firebaseConfig.apiKey === 'string' &&
-      firebaseConfig.apiKey.trim().length > 10 &&
-      !firebaseConfig.apiKey.startsWith('YOUR_') &&
-      typeof firebaseConfig.projectId === 'string' &&
-      firebaseConfig.projectId.trim().length > 2 &&
-      !firebaseConfig.projectId.startsWith('YOUR_')
-    );
-  }
-
-  async function initFirebaseLiveSync() {
-    if (!isFirebaseConfigured()) {
-      if (firebaseConnBadge) {
-        firebaseConnBadge.textContent = '🟡 Local / Auto IST Fallback (Firebase keys app.js mein daalein)';
-        firebaseConnBadge.classList.remove('is-connected');
-      }
-      return;
-    }
-
-    try {
-      const [appMod, fsMod] = await Promise.all([
-        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
-        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
-      ]);
-
-      const app = appMod.initializeApp(firebaseConfig);
-      const db = fsMod.getFirestore(app);
-      const liveDocRef = fsMod.doc(db, 'settings', 'liveStatus');
-
-      firestoreApi = { db, liveDocRef, fsMod };
-
-      if (firebaseConnBadge) {
-        firebaseConnBadge.textContent = '🟢 Firebase Firestore Live Connected (settings/liveStatus)';
-        firebaseConnBadge.classList.add('is-connected');
-      }
-
-      fsMod.onSnapshot(
-        liveDocRef,
-        (snap) => {
-          if (snap.exists()) {
-            const data = snap.data();
-            try {
-              localStorage.setItem(TEMPO_STATUS_KEY, JSON.stringify(data));
-            } catch (_) {
-              // Ignore
-            }
-            applyLiveStatus(data);
-            syncLiveControlEditor();
-          }
-        },
-        () => {
-          if (firebaseConnBadge) {
-            firebaseConnBadge.textContent = '🟡 Firebase Offline — Auto IST Mode Chal Raha Hai';
-            firebaseConnBadge.classList.remove('is-connected');
-          }
-          applyLiveStatus({ mode: 'auto', message: '', tds: currentLiveState.tds });
-        }
-      );
-    } catch (_) {
-      if (firebaseConnBadge) {
-        firebaseConnBadge.textContent = '🟡 Firebase Connect Nahi Hua — Auto IST Fallback Active';
-        firebaseConnBadge.classList.remove('is-connected');
-      }
-      applyLiveStatus({ mode: 'auto', message: '', tds: DEFAULT_TDS });
+    if (liveModeBadge) {
+      liveModeBadge.textContent =
+        safeState.mode === 'manual'
+          ? '🟢 Manual Live Status Active (Saved on this device)'
+          : '🟢 Auto IST Schedule Active';
+      liveModeBadge.classList.add('is-connected');
     }
   }
 
@@ -767,14 +885,21 @@
     }
 
     function renderFrame(now) {
-      const dt = Math.min(80, now - lastTs);
-      lastTs = now;
+      const frameTime = Number.isFinite(now) ? now : performance.now();
+      const rawDelta = frameTime - lastTs;
+      const dt = Number.isFinite(rawDelta) ? Math.max(0, Math.min(80, rawDelta)) : 0;
+      lastTs = frameTime;
       if (playing) {
-        elapsedMs = (elapsedMs + dt) % TOTAL_MS;
+        const currentElapsed = Number.isFinite(elapsedMs) ? elapsedMs : 0;
+        elapsedMs = (currentElapsed + dt) % TOTAL_MS;
       }
 
-      const stageIdx = Math.floor(elapsedMs / STAGE_MS);
-      const stageLocal = elapsedMs % STAGE_MS;
+      const normalizedElapsed = Number.isFinite(elapsedMs)
+        ? ((elapsedMs % TOTAL_MS) + TOTAL_MS) % TOTAL_MS
+        : 0;
+      const stageIdx = Math.max(0, Math.min(stages.length - 1, Math.floor(normalizedElapsed / STAGE_MS)));
+      const currentStage = stages[stageIdx] || stages[0];
+      const stageLocal = normalizedElapsed - stageIdx * STAGE_MS;
       const stageProgress = stageLocal / STAGE_MS;
       const nextIdx = (stageIdx + 1) % stages.length;
 
@@ -789,7 +914,7 @@
         drawCover(loadedImgs[nextIdx], 1.0, 0, fadeAlpha);
       }
 
-      if (stages[stageIdx].showBookingCard) {
+      if (currentStage?.showBookingCard) {
         drawBookingPopupOverlay(stageProgress);
       }
 
@@ -814,12 +939,12 @@
         ctx.stroke();
       });
 
-      if (captionEl && stageIdx !== lastStageIdx) {
+      if (captionEl && currentStage && stageIdx !== lastStageIdx) {
         lastStageIdx = stageIdx;
-        captionEl.textContent = stages[stageIdx].caption;
+        captionEl.textContent = currentStage.caption;
       }
       if (progressEl) {
-        progressEl.style.width = `${((elapsedMs / TOTAL_MS) * 100).toFixed(1)}%`;
+        progressEl.style.width = `${((normalizedElapsed / TOTAL_MS) * 100).toFixed(1)}%`;
       }
 
       window.requestAnimationFrame(renderFrame);
@@ -1052,7 +1177,6 @@
     if (areaExists) custColonySelect.value = last.area;
 
     jarQtyInput.value = String(last.jars);
-    setKhaliJar(last.khaliJar || 'Haan');
     if (last.locMode === 'gps' && last.gpsLink) {
       gpsCoordsLink = last.gpsLink;
       setLocationMode('gps', false);
@@ -1097,12 +1221,6 @@
 
     modeDeliveryBtn.addEventListener('click', () => setOrderMode('delivery'));
     modeBulkBtn.addEventListener('click', () => setOrderMode('bulk'));
-
-    document.querySelectorAll('.khali-pill[data-khali]').forEach((pill) => {
-      pill.addEventListener('click', () => {
-        setKhaliJar(pill.getAttribute('data-khali'));
-      });
-    });
 
     if (locTabGps) locTabGps.addEventListener('click', () => setLocationMode('gps', true));
     if (locTabHome) locTabHome.addEventListener('click', () => setLocationMode('home', false));
@@ -1169,14 +1287,13 @@
     if (closeOrderSlipBtn) closeOrderSlipBtn.addEventListener('click', closeOrderSlipModal);
     if (editOrderSlipBtn) editOrderSlipBtn.addEventListener('click', closeOrderSlipModal);
     if (orderSlipBackdrop) orderSlipBackdrop.addEventListener('click', closeOrderSlipModal);
-    if (confirmSlipWaBtn) confirmSlipWaBtn.addEventListener('click', finalizeSlipOrder);
-  }
-
-  function setKhaliJar(choice) {
-    khaliJarReturn = choice === 'Nahi, naya chahiye' ? 'Nahi, naya chahiye' : 'Haan';
-    document.querySelectorAll('.khali-pill[data-khali]').forEach((pill) => {
-      pill.classList.toggle('active', pill.getAttribute('data-khali') === khaliJarReturn);
-    });
+    if (confirmSlipWaBtn) confirmSlipWaBtn.addEventListener('click', () => finalizeSlipOrder(null));
+    if (payOnlineGatewayBtn) payOnlineGatewayBtn.addEventListener('click', startOnlinePaymentGateway);
+    if (backToSlipSummaryBtn) backToSlipSummaryBtn.addEventListener('click', () => switchSlipView('summary'));
+    if (verifyUtrBtn) verifyUtrBtn.addEventListener('click', handleUtrVerification);
+    if (demoGatewayPayBtn) demoGatewayPayBtn.addEventListener('click', handleDemoGatewayTestPay);
+    if (printPaidReceiptBtn) printPaidReceiptBtn.addEventListener('click', () => window.print());
+    if (donePaidReceiptBtn) donePaidReceiptBtn.addEventListener('click', closeOrderSlipModal);
   }
 
   function setLocationMode(mode, triggerGps) {
@@ -1266,13 +1383,19 @@
   }
 
   function calculateTotal(qty) {
-    const isBulkDiscount = orderMode === 'bulk' && qty >= 100;
-    const rate = isBulkDiscount ? 18 : 20; // 10% OFF on 100+ bulk jars
+    const cfg = getSiteConfig();
+    const baseRate = cfg.homeDeliveryRate;
+    const isBulkDiscount =
+      orderMode === 'bulk' && cfg.bulkDiscountPercent > 0 && qty >= cfg.bulkDiscountMinJars;
+    const discRate = Math.round(baseRate * (1 - cfg.bulkDiscountPercent / 100));
+    const rate = isBulkDiscount ? discRate : baseRate;
     return {
       rate,
+      baseRate,
+      discountPct: cfg.bulkDiscountPercent,
       total: qty * rate,
       discountApplied: isBulkDiscount,
-      savings: isBulkDiscount ? qty * 2 : 0
+      savings: isBulkDiscount ? qty * (baseRate - discRate) : 0
     };
   }
 
@@ -1283,21 +1406,24 @@
     const pricing = calculateTotal(qty);
 
     if (pricing.discountApplied) {
-      priceCalculationLine.textContent = `${qty} Jars × ₹18 (10% OFF)`;
+      priceCalculationLine.textContent = `${qty} Jars × ₹${pricing.rate} (${pricing.discountPct}% OFF)`;
     } else if (orderMode === 'bulk') {
-      priceCalculationLine.textContent = `${qty} Jars × ₹20`;
+      priceCalculationLine.textContent = `${qty} Jars × ₹${pricing.rate}`;
     } else {
-      priceCalculationLine.textContent = `${qty} Jar${qty > 1 ? 's' : ''} × ₹20`;
+      priceCalculationLine.textContent = `${qty} Jar${qty > 1 ? 's' : ''} × ₹${pricing.rate}`;
     }
 
     orderTotalAmount.textContent = `₹${pricing.total.toLocaleString('en-IN')}`;
     upiAdvanceBox.hidden = !(orderMode === 'bulk' || qty >= 10);
 
-    // Update Interactive 20L SVG Water Jar level smoothly (44px -> 8px fill height)
+    // Ease the visual rise so small quantity changes remain visible, while the
+    // configured maximum always maps to a completely full jar.
     if (jarWaterFillGroup) {
-      const ratio = orderMode === 'bulk' ? Math.min(1, qty / 150) : Math.min(1, qty / 8);
-      const translateY = Math.round(42 - ratio * 36);
-      jarWaterFillGroup.style.transform = `translateY(${translateY}px)`;
+      const maxQty = Math.max(min, parseInt(jarQtyInput.max, 10) || 1000);
+      const ratio = Math.pow(Math.min(1, qty / maxQty), 0.22);
+      const translateY = (71 - ratio * 48).toFixed(2);
+      // Use SVG user units so the water level remains correct at any rendered size.
+      jarWaterFillGroup.setAttribute('transform', `translate(0 ${translateY})`);
     }
     if (jarFillLabel) {
       jarFillLabel.textContent = `20L × ${qty}`;
@@ -1401,7 +1527,7 @@
       mode: orderMode,
       modeLabel,
       address: resolvedAddress,
-      landmark: `Khali Jar Wapas: ${khaliJarReturn} • ${paymentMethod} • ${deliveryInstruction}`,
+      landmark: `${paymentMethod} • ${deliveryInstruction}`,
       slot: slotText,
       gpsLink: resolvedGps,
       jars: qty,
@@ -1413,7 +1539,6 @@
         phone: phoneCheck.digits,
         area,
         jars: qty,
-        khaliJar: khaliJarReturn,
         locMode: locationMode,
         gpsLink: locationMode === 'gps' ? gpsCoordsLink : '',
         landmark: homeLandmark,
@@ -1429,8 +1554,10 @@
       saveHomeAddress(homeLandmark, altPhoneCheck.digits);
     }
 
+    const cfg = getSiteConfig();
+    const activeWaNum = `91${cfg.phone}`;
     const waLines = [
-      `Namaste Jeeshan Ali ji (Pure Aqua Balidih)!`,
+      `Namaste ${cfg.ownerName} ji (${cfg.brandTitle} Balidih)!`,
       `Order ID: #${order.id}`,
       ``,
       `Naam: ${order.customerName}`,
@@ -1440,13 +1567,12 @@
         ? `Location (GPS): ${resolvedGps}`
         : `Ghar Pata / Landmark: ${homeLandmark}${altPhoneCheck.digits ? ` (Ghar No: +91 ${altPhoneCheck.digits})` : ''}`,
       `Kitne Jar: ${order.jars} Jar (20L)`,
-      `Total Bill: ₹${order.amount.toLocaleString('en-IN')}${pricing.discountApplied ? ' (10% Bulk Discount)' : ''}`,
-      `Khali Jar Wapas: ${khaliJarReturn}`,
+      `Total Bill: ₹${order.amount.toLocaleString('en-IN')}${pricing.discountApplied ? ` (${pricing.discountPct}% Bulk Discount)` : ''}`,
       `Payment / Chhutta: ${paymentMethod}`,
       `Delivery Tareeka: ${deliveryInstruction}`,
       ...(isBulk ? [`Function: ${eventTypeSelect.value} (${eventDateInput.value})`] : [])
     ];
-    const waUrl = `https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(waLines.join('\n'))}`;
+    const waUrl = `https://wa.me/${activeWaNum}?text=${encodeURIComponent(waLines.join('\n'))}`;
 
     pendingDraftOrder = { order, waUrl };
     openOrderSlipModal(order, waUrl);
@@ -1473,15 +1599,212 @@
         <div class="slip-row"><span>Area</span><strong>${escapeHtml(meta.area)}</strong></div>
         <div class="slip-row"><span>Location</span><strong>${locSummary}</strong></div>
         <div class="slip-row"><span>Quantity</span><strong>${order.jars} Jar (20L) • ${escapeHtml(order.modeLabel)}</strong></div>
-        <div class="slip-row"><span>Khali Jar Wapas</span><strong>${escapeHtml(meta.khaliJar)}</strong></div>
         <div class="slip-row"><span>Payment / Chhutta</span><strong>${escapeHtml(meta.paymentMethod)}</strong></div>
         <div class="slip-row"><span>Instruction</span><strong>${escapeHtml(meta.instruction)}</strong></div>
       `;
     }
 
+    if (payOnlineGatewayBtn) {
+      payOnlineGatewayBtn.textContent = `💳 Pay ₹${order.amount.toLocaleString('en-IN')} Online (Instant Verified)`;
+    }
+    switchSlipView('summary');
+
     orderSlipModal.hidden = false;
     orderSlipBackdrop.hidden = false;
     document.body.style.overflow = 'hidden';
+  }
+
+  function switchSlipView(view) {
+    if (slipSummaryView) slipSummaryView.hidden = view !== 'summary';
+    if (slipGatewayView) slipGatewayView.hidden = view !== 'gateway';
+    if (slipPaidSuccessView) slipPaidSuccessView.hidden = view !== 'success';
+  }
+
+  function loadRazorpayCheckoutScript() {
+    return new Promise((resolve) => {
+      if (typeof window !== 'undefined' && typeof window.Razorpay === 'function') {
+        resolve(true);
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.head.appendChild(script);
+    });
+  }
+
+  async function startOnlinePaymentGateway() {
+    if (!pendingDraftOrder) return;
+    const { order } = pendingDraftOrder;
+    const cfg = getSiteConfig();
+
+    if (payOnlineGatewayBtn) {
+      payOnlineGatewayBtn.disabled = true;
+      payOnlineGatewayBtn.textContent = '⏳ Secure Gateway khul raha hai...';
+    }
+
+    try {
+      const resp = await fetch('/api/payment/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amountInr: order.amount,
+          receiptId: order.id,
+          customerName: order.customerName,
+          customerPhone: order.phone
+        })
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'Payment gateway initialize nahi ho paaya.');
+      }
+
+      activeGatewaySession = data;
+
+      // Real Razorpay Checkout when Razorpay API keys exist on server
+      if (data.gateway === 'razorpay' && data.keyId) {
+        const loaded = await loadRazorpayCheckoutScript();
+        if (!loaded || typeof window.Razorpay !== 'function') {
+          throw new Error('Razorpay Checkout load nahi hua. Internet check karein.');
+        }
+
+        const rzp = new window.Razorpay({
+          key: data.keyId,
+          amount: data.amountPaise,
+          currency: data.currency || 'INR',
+          name: `${cfg.brandTitle} Balidih`,
+          description: `Order #${order.id} (${order.jars} × 20L RO Jars)`,
+          order_id: data.orderId,
+          prefill: {
+            name: order.customerName,
+            contact: `+91${order.phone}`
+          },
+          theme: { color: '#0284c7' },
+          handler: async (rzpResponse) => {
+            try {
+              const vResp = await fetch('/api/payment/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  gateway: 'razorpay',
+                  razorpay_order_id: rzpResponse.razorpay_order_id,
+                  razorpay_payment_id: rzpResponse.razorpay_payment_id,
+                  razorpay_signature: rzpResponse.razorpay_signature,
+                  localOrderId: order.id
+                })
+              });
+              const vData = await vResp.json();
+              if (!vResp.ok || !vData.verified) {
+                throw new Error(vData.error || 'Signature verification failed!');
+              }
+              finalizeSlipOrder(vData);
+            } catch (err) {
+              if (gatewayErrorBox) {
+                gatewayErrorBox.textContent = `❌ ${err.message}`;
+                gatewayErrorBox.hidden = false;
+              }
+              switchSlipView('gateway');
+            }
+          }
+        });
+        rzp.on('payment.failed', (failEvt) => {
+          alert(`Payment Failed: ${failEvt?.error?.description || 'Transaction unsuccessful'}`);
+        });
+        rzp.open();
+        return;
+      }
+
+      // Fallback Safe Gateway View (Real QR + 12-Digit UTR + Sandbox Server Verification)
+      if (gatewayModeBadge) {
+        gatewayModeBadge.textContent = '🔒 Secure UPI QR Verification • Razorpay Sandbox Mode';
+      }
+      if (gatewayPayAmount) gatewayPayAmount.textContent = `₹${order.amount.toLocaleString('en-IN')}`;
+      if (gatewayUpiAppLink) {
+        const upi = cfg.upiId || OWNER_UPI_ID;
+        gatewayUpiAppLink.href = `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(
+          `${cfg.ownerName} ${cfg.brandTitle}`
+        )}&am=${order.amount}&cu=INR&tn=${encodeURIComponent(`Pure Aqua Order ${order.id}`)}`;
+      }
+      if (gatewayUtrInput) gatewayUtrInput.value = '';
+      if (gatewayErrorBox) gatewayErrorBox.hidden = true;
+      if (gatewayDemoTestBox) gatewayDemoTestBox.hidden = false;
+      switchSlipView('gateway');
+    } catch (err) {
+      alert(err.message || 'Payment gateway error');
+    } finally {
+      if (payOnlineGatewayBtn) {
+        payOnlineGatewayBtn.disabled = false;
+        payOnlineGatewayBtn.textContent = `💳 Pay ₹${order.amount.toLocaleString('en-IN')} Online (Instant Verified)`;
+      }
+    }
+  }
+
+  async function handleUtrVerification() {
+    if (!pendingDraftOrder) return;
+    const { order } = pendingDraftOrder;
+    const utr = gatewayUtrInput ? gatewayUtrInput.value.replace(/\D/g, '') : '';
+    if (gatewayErrorBox) gatewayErrorBox.hidden = true;
+
+    try {
+      const resp = await fetch('/api/payment/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gateway: 'utr',
+          utrNumber: utr,
+          localOrderId: order.id,
+          amountInr: order.amount
+        })
+      });
+      const vData = await resp.json();
+      if (!resp.ok || !vData.ok) {
+        if (gatewayErrorBox) {
+          gatewayErrorBox.textContent = `⚠️ ${vData.error || 'Sahi 12-digit UTR number daalein.'}`;
+          gatewayErrorBox.hidden = false;
+        }
+        return;
+      }
+      finalizeSlipOrder(vData);
+    } catch (_) {
+      if (gatewayErrorBox) {
+        gatewayErrorBox.textContent = '⚠️ Network error — UTR verify nahi ho paaya.';
+        gatewayErrorBox.hidden = false;
+      }
+    }
+  }
+
+  async function handleDemoGatewayTestPay() {
+    if (!pendingDraftOrder || !activeGatewaySession) return;
+    const { order } = pendingDraftOrder;
+    try {
+      const resp = await fetch('/api/payment/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gateway: 'demo_test',
+          orderId: activeGatewaySession.orderId,
+          amountPaise: activeGatewaySession.amountPaise,
+          token: activeGatewaySession.token,
+          localOrderId: order.id
+        })
+      });
+      const vData = await resp.json();
+      if (!resp.ok || !vData.verified) {
+        if (gatewayErrorBox) {
+          gatewayErrorBox.textContent = `❌ ${vData.error || 'Test gateway verify fail hua.'}`;
+          gatewayErrorBox.hidden = false;
+        }
+        return;
+      }
+      finalizeSlipOrder(vData);
+    } catch (_) {
+      if (gatewayErrorBox) {
+        gatewayErrorBox.textContent = '⚠️ Network error while testing gateway.';
+        gatewayErrorBox.hidden = false;
+      }
+    }
   }
 
   function closeOrderSlipModal() {
@@ -1490,25 +1813,63 @@
     document.body.style.overflow = '';
   }
 
-  function finalizeSlipOrder() {
+  function finalizeSlipOrder(paymentResult = null) {
     if (!pendingDraftOrder) return;
     const { order, waUrl } = pendingDraftOrder;
-    const meta = order._rawMeta;
+    const meta = order._rawMeta || {};
     delete order._rawMeta;
 
+    const cfg = getSiteConfig();
+    const isGatewayPaid = Boolean(paymentResult && (paymentResult.status === 'paid_verified' || paymentResult.status === 'paid_demo'));
+    const isUtrSubmitted = Boolean(paymentResult && paymentResult.status === 'utr_submitted');
+
+    if (paymentResult) {
+      order.paymentStatus = paymentResult.status;
+      order.paymentId = paymentResult.paymentId || '';
+      order.gatewayOrderId = paymentResult.orderId || '';
+      order.paymentMethod = paymentResult.method || 'UPI Online';
+      order.verifiedAt = paymentResult.verifiedAt || formatCurrentTime();
+      if (isGatewayPaid) order.status = 'ready_tempo';
+    } else {
+      order.paymentStatus = 'cash_pending';
+      order.paymentId = '';
+    }
+
+    let finalWaUrl = waUrl;
+    if (paymentResult) {
+      const payLabel =
+        paymentResult.status === 'paid_verified'
+          ? '✅ ONLINE PAYMENT VERIFIED (Razorpay)'
+          : paymentResult.status === 'paid_demo'
+          ? '🧪 GATEWAY TEST PAYMENT SUCCESSFUL'
+          : `🟡 UPI UTR SUBMITTED (UTR: ${paymentResult.utrNumber})`;
+      const paidLines = [
+        `Namaste ${cfg.ownerName} ji (${cfg.brandTitle} Balidih)!`,
+        payLabel,
+        `Order ID: #${order.id}`,
+        `Payment ID: ${order.paymentId}`,
+        `Naam: ${order.customerName}`,
+        `Mobile: +91 ${order.phone}`,
+        `Area: ${meta.area || order.address}`,
+        `Jars: ${order.jars} Jar (20L)`,
+        `Amount Paid: ₹${order.amount.toLocaleString('en-IN')}`,
+        `Verified Time: ${order.verifiedAt}`
+      ];
+      finalWaUrl = `https://wa.me/91${cfg.phone}?text=${encodeURIComponent(paidLines.join('\n'))}`;
+    }
+
     saveLastOrder({
-      name: meta.name,
-      phone: meta.phone,
-      area: meta.area,
-      jars: meta.jars,
-      khaliJar: meta.khaliJar,
-      locMode: meta.locMode,
-      gpsLink: meta.gpsLink,
-      landmark: meta.landmark,
-      altPhone: meta.altPhone,
-      paymentMethod: meta.paymentMethod,
-      instruction: meta.instruction,
-      mode: meta.mode
+      name: meta.name || order.customerName,
+      phone: meta.phone || order.phone,
+      area: meta.area || 'Balidih Basti',
+      jars: meta.jars || order.jars,
+      locMode: meta.locMode || 'home',
+      gpsLink: meta.gpsLink || '',
+      landmark: meta.landmark || '',
+      altPhone: meta.altPhone || '',
+      paymentMethod: meta.paymentMethod || order.paymentMethod,
+      instruction: meta.instruction || deliveryInstruction,
+      mode: meta.mode || order.mode
     });
     renderRepeatOrderBanner();
 
@@ -1524,20 +1885,56 @@
     spawnLiveToast(order);
     notifyOwnerBackend('order', order);
 
-    closeOrderSlipModal();
-    showFeedback(
-      orderFeedback,
-      `✅ Order #${order.id} Save Ho Gaya! Total: ₹${order.amount.toLocaleString('en-IN')}. WhatsApp par message bhejein.`
-    );
-    orderWhatsappLink.href = waUrl;
-    orderWhatsappBox.hidden = false;
+    if (paymentResult) {
+      if (paidReceiptBanner) paidReceiptBanner.classList.toggle('is-pending-utr', isUtrSubmitted);
+      if (paidReceiptTitle) {
+        paidReceiptTitle.textContent =
+          paymentResult.status === 'paid_verified'
+            ? 'Payment Successful & Verified!'
+            : paymentResult.status === 'paid_demo'
+            ? 'Gateway Test Payment Successful!'
+            : 'UTR Submitted! Verification Pending';
+      }
+      if (paidReceiptSubtitle) {
+        paidReceiptSubtitle.textContent = isUtrSubmitted
+          ? 'Aapka 12-digit UTR save ho gaya hai. Owner check karke dispatch karenge.'
+          : 'Payment cryptographically verified ho chuki hai. Order dispatch ke liye ready hai!';
+      }
+      if (paidReceiptRows) {
+        paidReceiptRows.innerHTML = `
+          <div class="slip-row"><span>Payment Status</span><strong>${
+            isUtrSubmitted ? '🟡 UTR Submitted' : paymentResult.status === 'paid_demo' ? '🧪 Verified (Test)' : '✅ PAID & VERIFIED'
+          }</strong></div>
+          <div class="slip-row"><span>Payment Ref ID</span><strong>${escapeHtml(order.paymentId)}</strong></div>
+          <div class="slip-row"><span>Order ID</span><strong>#${escapeHtml(order.id)}</strong></div>
+          <div class="slip-row"><span>Customer</span><strong>${escapeHtml(order.customerName)}</strong></div>
+          <div class="slip-row"><span>Amount</span><strong>₹${order.amount.toLocaleString('en-IN')} (${escapeHtml(order.paymentMethod)})</strong></div>
+          <div class="slip-row"><span>Time</span><strong>${escapeHtml(order.verifiedAt)}</strong></div>
+        `;
+      }
+      if (paidReceiptWaLink) paidReceiptWaLink.href = finalWaUrl;
+      switchSlipView('success');
+      showFeedback(
+        orderFeedback,
+        `✅ Order #${order.id} • ${order.paymentId} (${isUtrSubmitted ? 'UTR Submitted' : 'Payment Verified'})!`
+      );
+      orderWhatsappLink.href = finalWaUrl;
+      orderWhatsappBox.hidden = false;
+    } else {
+      closeOrderSlipModal();
+      showFeedback(
+        orderFeedback,
+        `✅ Order #${order.id} Save Ho Gaya! Total: ₹${order.amount.toLocaleString('en-IN')}. WhatsApp par message bhejein.`
+      );
+      orderWhatsappLink.href = finalWaUrl;
+      orderWhatsappBox.hidden = false;
+    }
 
     pendingDraftOrder = null;
     orderForm.reset();
     setDefaultEventDate();
     setOrderMode('delivery');
     jarQtyInput.value = '1';
-    setKhaliJar('Haan');
     setPaymentMethod('📱 UPI');
     setDeliveryInstruction('📞 Aake Call Karna');
     if (locationMode === 'home') {
@@ -1559,21 +1956,27 @@
     let guestSeason = 'garmi';
 
     function updateBulkCalc(rawVal) {
+      const cfg = getSiteConfig();
+      const baseRate = cfg.homeDeliveryRate;
+      const discPct = cfg.bulkDiscountPercent;
+      const minJars = cfg.bulkDiscountMinJars;
+
       const parsed = parseInt(rawVal, 10);
-      const qty = Number.isNaN(parsed) ? 100 : Math.min(500, Math.max(20, parsed));
+      const qty = Number.isNaN(parsed) ? minJars : Math.min(500, Math.max(20, parsed));
 
       bulkCalcRange.value = String(qty);
       bulkCalcInput.value = String(qty);
 
-      const originalPrice = qty * 20;
-      const hasDiscount = qty >= 100;
-      const finalPrice = hasDiscount ? Math.round(originalPrice * 0.9) : originalPrice;
+      const originalPrice = qty * baseRate;
+      const hasDiscount = discPct > 0 && qty >= minJars;
+      const discountedRate = Math.round(baseRate * (1 - discPct / 100));
+      const finalPrice = hasDiscount ? qty * discountedRate : originalPrice;
       const savedAmount = originalPrice - finalPrice;
 
       if (hasDiscount) {
         bulkOriginalPrice.textContent = `₹${originalPrice.toLocaleString('en-IN')}`;
         bulkOriginalPrice.hidden = false;
-        bulkDiscountBadge.textContent = `🎉 10% Bulk Discount Applied! Aapne ₹${savedAmount.toLocaleString('en-IN')} bachaye!`;
+        bulkDiscountBadge.textContent = `🎉 ${discPct}% Bulk Discount Applied! Aapne ₹${savedAmount.toLocaleString('en-IN')} bachaye!`;
         bulkDiscountBadge.hidden = false;
         bulkDiscountHint.hidden = true;
 
@@ -1586,7 +1989,10 @@
         bulkOriginalPrice.hidden = true;
         bulkDiscountBadge.hidden = true;
         bulkDiscountBadge.classList.remove('is-celebrating');
-        bulkDiscountHint.hidden = false;
+        bulkDiscountHint.hidden = discPct <= 0;
+        if (discPct > 0) {
+          bulkDiscountHint.textContent = `${minJars}+ jars chunein — turant ${discPct}% OFF (₹${discountedRate}/jar) payein.`;
+        }
       }
       wasDiscountApplied = hasDiscount;
 
@@ -1594,21 +2000,23 @@
 
       const dateVal = bulkEventDate && bulkEventDate.value ? bulkEventDate.value : 'Jald hi';
       const slipLines = [
-        `Namaste Jeeshan Ali ji (Pure Aqua Balidih)!`,
+        `Namaste ${cfg.ownerName} ji (${cfg.brandTitle} Balidih)!`,
         `Mujhe Function / Party Bulk Order ka Rate & Date confirm karna hai:`,
         ``,
         `Kitne Jar: ${qty} Jars (20L)`,
         ...(hasDiscount
           ? [
               `Asli Rate: ₹${originalPrice.toLocaleString('en-IN')}`,
-              `10% Bulk Discount Rate: ₹${finalPrice.toLocaleString('en-IN')} (Bachat: ₹${savedAmount.toLocaleString('en-IN')})`
+              `${discPct}% Bulk Discount Rate: ₹${finalPrice.toLocaleString('en-IN')} (Bachat: ₹${savedAmount.toLocaleString('en-IN')})`
             ]
           : [`Estimated Price: ₹${finalPrice.toLocaleString('en-IN')}`]),
         `Function ki Tareekh: ${dateVal}`,
         `Kripya advance & date confirm karein.`
       ];
-      bulkSlipWaBtn.href = `https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(slipLines.join('\n'))}`;
+      bulkSlipWaBtn.href = `https://wa.me/91${cfg.phone}?text=${encodeURIComponent(slipLines.join('\n'))}`;
     }
+
+    refreshBulkCalculatorFn = () => updateBulkCalc(bulkCalcInput.value || getSiteConfig().bulkDiscountMinJars);
 
     function applyGuestEstimate() {
       if (!guestCountInput || !guestCalcRecommendation) return;
@@ -1701,7 +2109,8 @@
       ownerPinForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const entered = ownerPinInput ? ownerPinInput.value.trim() : '';
-        if (entered !== OWNER_PIN) {
+        const expectedPin = String(getSiteConfig().adminPin || OWNER_PIN);
+        if (entered !== expectedPin) {
           if (ownerPinError) {
             ownerPinError.textContent = '❌ Galat PIN! Sahi 4-digit PIN daalein.';
             ownerPinError.hidden = false;
@@ -1780,7 +2189,7 @@
     });
 
     if (saveTempoStatusBtn) {
-      saveTempoStatusBtn.addEventListener('click', async () => {
+      saveTempoStatusBtn.addEventListener('click', () => {
         const msg = ownerTempoInput ? ownerTempoInput.value.trim() : '';
         const tdsVal = ownerTdsInput ? parseInt(ownerTdsInput.value, 10) : DEFAULT_TDS;
         const safeTds = Number.isFinite(tdsVal) && tdsVal >= 10 ? Math.min(500, tdsVal) : DEFAULT_TDS;
@@ -1803,39 +2212,10 @@
           // Ignore
         }
         applyLiveStatus(nextPayload);
-
-        if (firestoreApi) {
-          saveTempoStatusBtn.disabled = true;
-          saveTempoStatusBtn.textContent = '⏳ Firebase pe save ho raha hai...';
-          try {
-            await firestoreApi.fsMod.setDoc(
-              firestoreApi.liveDocRef,
-              {
-                ...nextPayload,
-                updatedAt: firestoreApi.fsMod.serverTimestamp()
-              },
-              { merge: true }
-            );
-            showFeedback(
-              tempoControlFeedback,
-              `✅ Firebase Live Updated! (${editorLiveMode === 'auto' ? 'Auto IST Mode' : 'Manual Mode'} • TDS: ${safeTds})`
-            );
-          } catch (_) {
-            showFeedback(
-              tempoControlFeedback,
-              '⚠️ Firebase write fail hua (Firestore rules check karein) — local preview updated hai.',
-              true
-            );
-          } finally {
-            saveTempoStatusBtn.disabled = false;
-            saveTempoStatusBtn.textContent = '🚀 Save & Update Live';
-          }
-        } else {
-          showFeedback(
-            tempoControlFeedback,
-            `✅ Live Preview Updated (${editorLiveMode === 'auto' ? 'Auto IST' : 'Manual'} • TDS: ${safeTds}). Sabhi users ke liye sync karne ke liye app.js mein Firebase keys daalein.`
-          );
-        }
+        showFeedback(
+          tempoControlFeedback,
+          `✅ Saved & Updated! (${editorLiveMode === 'auto' ? 'Auto IST Mode' : 'Manual Mode'} • TDS: ${safeTds})`
+        );
       });
     }
 
@@ -1863,11 +2243,6 @@
       }
     });
 
-    resetDemoDataBtn.addEventListener('click', () => {
-      orders = [...INITIAL_DEMO_ORDERS];
-      saveOrders();
-      renderOwnerDashboard();
-    });
   }
 
   function updateOrderStatus(id, nextStatus) {
@@ -1912,6 +2287,14 @@
     ownerOrdersFeed.innerHTML = list
       .map((o) => {
         const meta = getStatusMeta(o.status);
+        const payBadge =
+          o.paymentStatus === 'paid_verified'
+            ? `<span class="pay-status-chip is-paid">💚 PAID (${escapeHtml(o.paymentId)})</span>`
+            : o.paymentStatus === 'paid_demo'
+            ? `<span class="pay-status-chip is-paid">🧪 TEST PAID (${escapeHtml(o.paymentId)})</span>`
+            : o.paymentStatus === 'utr_submitted'
+            ? `<span class="pay-status-chip is-utr">🟡 UTR: ${escapeHtml(o.paymentId)}</span>`
+            : '';
         return `
           <article class="order-alert-card">
             <div class="order-card-top">
@@ -1919,6 +2302,7 @@
               <span class="status-badge ${meta.cls}">${meta.label}</span>
             </div>
             <strong>${escapeHtml(o.customerName)}</strong> <small style="color:#64748b;">(${escapeHtml(o.id)} • ${escapeHtml(o.createdAt)})</small>
+            ${payBadge ? `<div style="margin-top:6px;">${payBadge}</div>` : ''}
             <p class="order-meta">
               <strong>Pata:</strong> ${escapeHtml(o.address)}<br/>
               <strong>Landmark:</strong> ${escapeHtml(o.landmark)}<br/>
@@ -2047,9 +2431,10 @@
       const btn = document.getElementById(id);
       if (!btn) return;
       btn.addEventListener('click', async () => {
+        const upi = getSiteConfig().upiId || OWNER_UPI_ID;
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(OWNER_UPI_ID);
+            await navigator.clipboard.writeText(upi);
           }
           const old = btn.textContent;
           btn.textContent = 'Copied ✓';
@@ -2057,7 +2442,7 @@
             btn.textContent = old;
           }, 1600);
         } catch (_) {
-          alert(`UPI ID: ${OWNER_UPI_ID}`);
+          alert(`UPI ID: ${upi}`);
         }
       });
     });
@@ -2086,5 +2471,5 @@
       .replace(/'/g, '&#39;');
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  document.addEventListener('pureaqua:ready', init, { once: true });
 })();

@@ -1,7 +1,36 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowRight,
+  BellRing,
+  BookOpen,
+  BrainCircuit,
+  CheckCircle2,
+  Compass,
+  Download,
+  Droplets,
+  Eye,
+  Gauge,
+  IndianRupee,
+  LayoutDashboard,
+  Lock,
+  MessageCircle,
+  Package,
+  Radio,
+  ReceiptText,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  Truck,
+} from "lucide-react";
 import { DEFAULT_SITE_SETTINGS, loadSiteSettings, SETTINGS_STORAGE_KEY } from "../site-config";
+import AdminShell from "./components/AdminShell";
+import { PageHeader, SectionCard, StatCard } from "./components/AdminUI";
+import OverviewCharts from "./components/OverviewCharts";
+import OwnerCommandCenter from "./components/OwnerCommandCenter";
+import PureAquaIntelligence from "./components/PureAquaIntelligence";
 import DailyDispatch, { evaluateDispatchMetrics } from "./DailyDispatch";
 import { fetchFirebaseAdminSnapshot, saveFirebaseAdminField } from "./firebaseClient";
 import KhataBook, {
@@ -17,47 +46,94 @@ import SiteControl from "./SiteControl";
 const ORDER_KEY = "pure_aqua_balidih_orders_v3";
 const TEMPO_KEY = "pure_aqua_tempo_status_v2";
 const DISPATCH_KEY = "pure_aqua_daily_dispatch_v1";
+const ARCHIVE_KEY = "pure_aqua_khata_archive_v1";
+const DEMO_CLEARED_KEY = "pure_aqua_demo_cleared_v1";
+const DEMO_CUSTOMER_IDS = new Set(["KH-101", "KH-102", "KH-103", "KH-104"]);
 const STATUS = {
-  pending_call: { label: "Call pending", color: "bg-amber-100 text-amber-800" },
-  ready_tempo: { label: "Ready for tempo", color: "bg-sky-100 text-sky-800" },
-  delivered: { label: "Delivered", color: "bg-emerald-100 text-emerald-800" },
+  pending_call: { label: "Call pending", color: "bg-amber-100 text-amber-800 border border-amber-200/70" },
+  ready_tempo: { label: "Ready for tempo", color: "bg-sky-100 text-sky-800 border border-sky-200/70" },
+  delivered: { label: "Delivered", color: "bg-emerald-100 text-emerald-800 border border-emerald-200/70" },
 };
 const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
-function Icon({ children }) {
-  return <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-cyan-50 text-lg text-cyan-800">{children}</span>;
-}
-
-function Metric({ label, value, hint, icon }) {
-  return <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between"><div><p className="text-sm font-medium text-slate-500">{label}</p><p className="mt-2 text-3xl font-black tracking-tight text-slate-900">{value}</p></div><Icon>{icon}</Icon></div><p className="mt-3 text-xs text-slate-500">{hint}</p></article>;
-}
-
 export default function AdminPage() {
   const [unlocked, setUnlocked] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [authBusy, setAuthBusy] = useState(false);
   const [pin, setPin] = useState("");
   const [loginError, setLoginError] = useState("");
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
+  const [archivedCustomers, setArchivedCustomers] = useState([]);
   const [dispatches, setDispatches] = useState([]);
   const [firebaseStatus, setFirebaseStatus] = useState("connecting"); // connecting | connected | offline
   const [tempo, setTempo] = useState({ mode: "auto", message: "", tds: 78 });
   const [siteSettings, setSiteSettings] = useState(DEFAULT_SITE_SETTINGS);
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState("command");
+  const [askFocusTick, setAskFocusTick] = useState(0);
+
+  function navigateToTab(nextTab, opts = {}) {
+    setTab(nextTab);
+    if (nextTab === "intelligence" && opts?.focusAsk) {
+      setAskFocusTick((n) => n + 1);
+    }
+  }
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
 
   useEffect(() => {
+    let active = true;
+    fetch("/api/admin/auth", { method: "GET", credentials: "same-origin", cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && d?.authenticated) setUnlocked(true);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setAuthChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!unlocked) return;
     let initialCustomers = [];
+    const demoAlreadyCleared = (() => {
+      try {
+        return localStorage.getItem(DEMO_CLEARED_KEY) === "1";
+      } catch {
+        return false;
+      }
+    })();
+
     try {
       const storedOrders = localStorage.getItem(ORDER_KEY);
       const parsedOrders = storedOrders ? JSON.parse(storedOrders) : [];
-      setOrders(Array.isArray(parsedOrders) ? parsedOrders : []);
+      if (!demoAlreadyCleared) {
+        setOrders([]);
+        localStorage.setItem(ORDER_KEY, "[]");
+      } else {
+        setOrders(Array.isArray(parsedOrders) ? parsedOrders : []);
+      }
 
       const storedKhata = localStorage.getItem(KHATA_KEY);
-      const parsedKhata = storedKhata ? JSON.parse(storedKhata) : null;
-      initialCustomers = Array.isArray(parsedKhata) && parsedKhata.length > 0 ? parsedKhata : createSampleCustomers();
+      const parsedKhata = storedKhata ? JSON.parse(storedKhata) : [];
+      const rawCust = Array.isArray(parsedKhata) ? parsedKhata : [];
+      initialCustomers = demoAlreadyCleared
+        ? rawCust
+        : rawCust.filter((c) => !DEMO_CUSTOMER_IDS.has(c.id));
       setCustomers(initialCustomers);
+      if (!demoAlreadyCleared) {
+        localStorage.setItem(KHATA_KEY, JSON.stringify(initialCustomers));
+        localStorage.setItem(DEMO_CLEARED_KEY, "1");
+      }
+
+      const storedArchive = localStorage.getItem(ARCHIVE_KEY);
+      const parsedArchive = storedArchive ? JSON.parse(storedArchive) : [];
+      setArchivedCustomers(Array.isArray(parsedArchive) ? parsedArchive : []);
 
       const storedDispatch = localStorage.getItem(DISPATCH_KEY);
       const parsedDispatch = storedDispatch ? JSON.parse(storedDispatch) : [];
@@ -68,8 +144,9 @@ export default function AdminPage() {
       setSiteSettings(loadSiteSettings());
     } catch {
       setOrders([]);
-      initialCustomers = createSampleCustomers();
-      setCustomers(initialCustomers);
+      initialCustomers = [];
+      setCustomers([]);
+      setArchivedCustomers([]);
       setDispatches([]);
     }
 
@@ -81,13 +158,24 @@ export default function AdminPage() {
         return;
       }
       setFirebaseStatus("connected");
-      if (Array.isArray(snap.khataCustomers) && snap.khataCustomers.length > 0) {
-        setCustomers(snap.khataCustomers);
+      if (Array.isArray(snap.khataCustomers)) {
+        const cleanedFb = demoAlreadyCleared
+          ? snap.khataCustomers
+          : snap.khataCustomers.filter((c) => !DEMO_CUSTOMER_IDS.has(c.id));
+        setCustomers(cleanedFb);
         try {
-          localStorage.setItem(KHATA_KEY, JSON.stringify(snap.khataCustomers));
+          localStorage.setItem(KHATA_KEY, JSON.stringify(cleanedFb));
         } catch { /* Ignore quota error */ }
-      } else if (initialCustomers.length > 0) {
-        saveFirebaseAdminField("khataCustomersJson", initialCustomers);
+        if (!demoAlreadyCleared && cleanedFb.length !== snap.khataCustomers.length) {
+          saveFirebaseAdminField("khataCustomersJson", cleanedFb);
+        }
+      }
+
+      if (Array.isArray(snap.archivedCustomers)) {
+        setArchivedCustomers(snap.archivedCustomers);
+        try {
+          localStorage.setItem(ARCHIVE_KEY, JSON.stringify(snap.archivedCustomers));
+        } catch { /* Ignore quota error */ }
       }
 
       if (Array.isArray(snap.dailyDispatches)) {
@@ -120,7 +208,7 @@ export default function AdminPage() {
       active = false;
       window.removeEventListener("storage", syncOrders);
     };
-  }, []);
+  }, [unlocked]);
 
   const activeOrders = orders.filter((order) => order.status !== "delivered");
   const totalRevenue = orders.reduce((sum, order) => sum + Number(order.amount || 0), 0);
@@ -151,11 +239,47 @@ export default function AdminPage() {
     });
   }, [orders, search, statusFilter]);
 
-  function login(event) {
+  async function login(event) {
     event.preventDefault();
-    const expectedPin = String(siteSettings?.adminPin || "2026");
-    if (pin === expectedPin) { setUnlocked(true); setLoginError(""); }
-    else { setLoginError("That PIN does not match. Try again."); setPin(""); }
+    if (authBusy) return;
+    setAuthBusy(true);
+    setLoginError("");
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login", pin }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.authenticated) {
+        setUnlocked(true);
+        setPin("");
+        setLoginError("");
+      } else {
+        setLoginError(data?.error || "Invalid owner PIN. Please try again.");
+        setPin("");
+      }
+    } catch {
+      setLoginError("Unable to reach authentication server. Please try again.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await fetch("/api/admin/auth", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "logout" }),
+      });
+    } catch {
+      // Ignore network error on logout
+    }
+    setUnlocked(false);
+    setPin("");
   }
 
   function persistCustomers(nextCustomers) {
@@ -166,6 +290,27 @@ export default function AdminPage() {
     saveFirebaseAdminField("khataCustomersJson", nextCustomers).then((r) => {
       setFirebaseStatus(r.ok ? "connected" : "offline");
     });
+  }
+
+  function persistArchivedCustomers(nextArchive) {
+    setArchivedCustomers(nextArchive);
+    try {
+      localStorage.setItem(ARCHIVE_KEY, JSON.stringify(nextArchive));
+    } catch { /* Ignore storage quota error */ }
+    saveFirebaseAdminField("archivedCustomersJson", nextArchive).then((r) => {
+      setFirebaseStatus(r.ok ? "connected" : "offline");
+    });
+  }
+
+  function handleClearAllOrders() {
+    if (!window.confirm("Saare website orders clear karein?")) return;
+    persistOrders([]);
+  }
+
+  function handleResetDemoKhata() {
+    const seeded = createSampleCustomers();
+    persistCustomers(seeded);
+    return seeded;
   }
 
   function quickAdjustOverviewEmptyJar(custId, delta) {
@@ -244,7 +389,7 @@ export default function AdminPage() {
   }
 
   function changeStatus(id, status) {
-    persistOrders(orders.map((order) => order.id === id ? { ...order, status } : order));
+    persistOrders(orders.map((order) => (order.id === id ? { ...order, status } : order)));
   }
 
   function confirmUtrOrder(id) {
@@ -270,7 +415,19 @@ export default function AdminPage() {
   }
 
   function exportOrders() {
-    const rows = [["Order", "Customer", "Phone", "Mode", "Jars", "Amount", "Status", "Address"], ...orders.map((order) => [order.id, order.customerName, order.phone, order.modeLabel, order.jars, order.amount, STATUS[order.status]?.label || order.status, order.address])];
+    const rows = [
+      ["Order", "Customer", "Phone", "Mode", "Jars", "Amount", "Status", "Address"],
+      ...orders.map((order) => [
+        order.id,
+        order.customerName,
+        order.phone,
+        order.modeLabel,
+        order.jars,
+        order.amount,
+        STATUS[order.status]?.label || order.status,
+        order.address,
+      ]),
+    ];
     const csv = rows.map((row) => row.map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -279,65 +436,789 @@ export default function AdminPage() {
     URL.revokeObjectURL(link.href);
   }
 
-  if (!unlocked) {
-    return <main className="grid min-h-screen place-items-center bg-gradient-to-br from-sky-950 via-sky-900 to-cyan-800 p-4 text-slate-900"><form onSubmit={login} className="w-full max-w-md rounded-3xl bg-white p-8 shadow-2xl sm:p-10"><a href="/" className="text-sm font-bold text-cyan-700">← Back to Pure Aqua</a><div className="mt-8 grid size-14 place-items-center rounded-2xl bg-cyan-100 text-3xl">💧</div><p className="mt-6 text-xs font-extrabold uppercase tracking-[.2em] text-cyan-700">Pure Aqua Balidih</p><h1 className="mt-2 text-3xl font-black tracking-tight">Admin sign in</h1><p className="mt-2 text-sm leading-6 text-slate-500">Enter your owner PIN to manage orders and live service information.</p><label htmlFor="admin-pin" className="mt-7 block text-sm font-bold">Owner PIN</label><input id="admin-pin" type="password" inputMode="numeric" autoComplete="current-password" value={pin} onChange={(event) => setPin(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-lg tracking-[.3em] outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-100" placeholder="••••" maxLength={8} required />{loginError && <p role="alert" className="mt-3 text-sm font-semibold text-rose-600">{loginError}</p>}<button className="mt-5 w-full rounded-xl bg-cyan-700 px-5 py-3.5 font-bold text-white shadow-lg shadow-cyan-800/20 hover:bg-cyan-800">Open admin panel</button><p className="mt-5 text-xs text-slate-400">This panel currently uses the same local owner PIN as the website.</p></form></main>;
+  if (authChecking) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-gradient-to-br from-sky-950 via-sky-900 to-cyan-800 p-4 text-white">
+        <div className="rounded-2xl border border-white/15 bg-white/10 px-6 py-4 text-sm font-bold backdrop-blur-xs">
+          Verifying secure admin session...
+        </div>
+      </main>
+    );
   }
 
-  const tabs = [
-    ["overview", "Overview", "▦"],
-    ["khata", "Khata Book", "📒"],
-    ["dispatch", "Daily Dispatch / Hisaab", "🚚"],
-    ["siteControl", "Website Control", "🎛️"],
-    ["orders", "Orders", "🧾"],
-    ["tempo", "Tempo & TDS", "📡"],
+  if (!unlocked) {
+    return (
+      <main className="relative grid min-h-screen place-items-center overflow-hidden bg-gradient-to-br from-sky-950 via-sky-900 to-cyan-800 p-4 text-slate-900">
+        <div className="pointer-events-none absolute -left-24 -top-24 size-96 rounded-full bg-cyan-400/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 -right-24 size-96 rounded-full bg-sky-300/10 blur-3xl" />
+
+        <form
+          onSubmit={login}
+          className="relative w-full max-w-md rounded-3xl border border-white/15 bg-white p-8 shadow-2xl sm:p-10"
+        >
+          <a
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 transition hover:text-sky-900"
+          >
+            ← Back to Pure Aqua
+          </a>
+
+          <div className="mt-7 flex items-center gap-3.5">
+            <div className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-sky-600 to-cyan-500 text-white shadow-lg shadow-sky-600/25">
+              <Droplets className="size-7" />
+            </div>
+            <div>
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-sky-700">
+                {siteSettings.brandTitle || "Pure Aqua"} Balidih
+              </p>
+              <h1 className="text-2xl font-black tracking-tight text-slate-900">Admin Console</h1>
+            </div>
+          </div>
+
+          <p className="mt-4 text-sm leading-6 text-slate-500">
+            Enter your owner PIN to access Khata Book, Daily Dispatch, Orders, and Website Control.
+          </p>
+
+          <label htmlFor="admin-pin" className="mt-6 block text-xs font-bold uppercase tracking-wider text-slate-600">
+            Owner PIN
+          </label>
+          <div className="relative mt-2">
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <input
+              id="admin-pin"
+              type="password"
+              inputMode="numeric"
+              autoComplete="current-password"
+              value={pin}
+              onChange={(event) => setPin(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-3 pl-10 pr-4 text-lg font-bold tracking-[0.35em] outline-none transition focus:border-sky-500 focus:bg-white focus:ring-4 focus:ring-sky-100"
+              placeholder="••••"
+              maxLength={8}
+              required
+            />
+          </div>
+
+          {loginError && (
+            <p role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+              {loginError}
+            </p>
+          )}
+
+          <button
+            disabled={authBusy}
+            className="mt-5 w-full rounded-xl bg-gradient-to-r from-sky-950 to-sky-800 px-5 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-sky-950/20 transition hover:brightness-110 disabled:opacity-60"
+          >
+            {authBusy ? "Verifying..." : "Unlock Admin Panel"}
+          </button>
+
+          <p className="mt-5 text-center text-xs text-slate-400">
+            Secured with server-side HttpOnly session authentication.
+          </p>
+        </form>
+      </main>
+    );
+  }
+
+  const navItems = [
+    {
+      key: "command",
+      label: "Command Center",
+      icon: Compass,
+    },
+    {
+      key: "overview",
+      label: "Overview",
+      icon: LayoutDashboard,
+      badge: repeatAlertsDue.length,
+      badgeTone: "default",
+    },
+    {
+      key: "khata",
+      label: "Khata Book",
+      icon: BookOpen,
+    },
+    {
+      key: "intelligence",
+      label: "AI Intelligence",
+      icon: BrainCircuit,
+    },
+    {
+      key: "dispatch",
+      label: "Daily Dispatch",
+      icon: Truck,
+      badge: dispatchLeakageCount,
+      badgeTone: "alert",
+    },
+    {
+      key: "orders",
+      label: "Orders",
+      icon: ReceiptText,
+      badge: activeOrders.length,
+      badgeTone: "default",
+    },
+    {
+      key: "tempo",
+      label: "Tempo & TDS",
+      icon: Radio,
+    },
+    {
+      key: "siteControl",
+      label: "Settings & Site",
+      icon: SlidersHorizontal,
+    },
   ];
 
-  return <main className="min-h-screen bg-slate-50 text-slate-900">
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur"><div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4 px-4 py-3 sm:px-6"><a href="/" className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-cyan-100 text-2xl">💧</span><span><strong className="block leading-5">{siteSettings.brandTitle || "Pure Aqua"}</strong><small className="text-xs text-slate-500">Admin panel · {siteSettings.ownerName || "Jeeshan Ali"}</small></span></a><div className="flex items-center gap-2"><span className={`hidden rounded-full px-3 py-1 text-xs font-extrabold sm:inline-flex ${firebaseStatus === "connected" ? "bg-emerald-100 text-emerald-800" : firebaseStatus === "connecting" ? "bg-sky-100 text-sky-800" : "bg-amber-100 text-amber-800"}`}>{firebaseStatus === "connected" ? "🔥 Firebase Connected" : firebaseStatus === "connecting" ? "⏳ Connecting Firebase..." : "🟡 Local Cache"}</span><a href="/" className="hidden rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 sm:block">View website</a><button onClick={() => setUnlocked(false)} className="rounded-xl bg-sky-950 px-4 py-2 text-sm font-bold text-white hover:bg-sky-900">Lock panel</button></div></div></header>
-    <div className="mx-auto grid max-w-[1500px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:py-9">
-      <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"><p className="px-3 py-2 text-xs font-extrabold uppercase tracking-widest text-slate-400">Workspace</p><nav className="grid grid-cols-2 gap-1 sm:grid-cols-6 lg:grid-cols-1">{tabs.map(([key, label, icon]) => <button key={key} onClick={() => setTab(key)} className={`flex items-center gap-2.5 rounded-xl px-3 py-3 text-left text-sm font-bold transition ${tab === key ? "bg-sky-950 text-white" : "text-slate-600 hover:bg-slate-100"}`}><span>{icon}</span><span>{label}</span></button>)}</nav><div className="mt-4 hidden rounded-xl bg-cyan-50 p-4 lg:block"><p className="text-xs font-bold uppercase tracking-widest text-cyan-800">Service phone</p><a href={`tel:+91${siteSettings.phone || "9798093596"}`} className="mt-2 block text-sm font-extrabold text-slate-800">+91 {siteSettings.phone || "9798093596"}</a></div></aside>
-      <section className="min-w-0">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-semibold text-cyan-700">{siteSettings.brandTitle || "Pure Aqua"} · Balidih, Bokaro</p><h1 className="mt-1 text-3xl font-black tracking-tight">{tabs.find(([key]) => key === tab)?.[1]}</h1><p className="mt-1 text-sm text-slate-500">Khali Jar Tracker, 1-Click WhatsApp Bill, Delivery Boy Daily Tally aur Live Control Firebase se synced.</p></div>{tab === "orders" && <button onClick={exportOrders} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold shadow-sm hover:bg-slate-50">Download CSV</button>}</div>
+  return (
+    <AdminShell
+      navItems={navItems}
+      activeTab={tab}
+      onSelectTab={setTab}
+      siteSettings={siteSettings}
+      firebaseStatus={firebaseStatus}
+      tdsValue={tempo.tds}
+      onLock={handleLogout}
+    >
+      {tab === "command" && (
+        <OwnerCommandCenter
+          customers={customers}
+          dispatches={dispatches}
+          orders={orders}
+          firebaseStatus={firebaseStatus}
+          onNavigate={navigateToTab}
+        />
+      )}
 
-        {tab === "overview" && <div className="space-y-6"><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Total Empty Jars Pending in Market" value={`${marketEmptyJars} Jars`} hint={`${customers.length} customers ke paas (Delivered − Returned)`} icon="🫙"/><Metric label="Pani Khatam Alert (Due)" value={repeatAlertsDue.length} hint="Aaj ya overdue repeat follow-up" icon="🔔"/><Metric label="Market Udhaar (Pending)" value={money(marketPendingUdhaar)} hint="Customers se lena baaki" icon="₹"/><Metric label="Daily Tally Alerts" value={dispatchLeakageCount} hint={dispatchLeakageCount > 0 ? "🚨 Mismatch check karein" : `${dispatches.length} tallies all clear`} icon="🚚"/></div><section className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/70 via-white to-cyan-50/50 p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-2"><div><span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-900">🔔 Smart Repeat Alert</span><h2 className="mt-1.5 text-lg font-black text-slate-900">Pani Khatam Hone Wala Hai — Due Today / Follow-up ({repeatAlertsDue.length})</h2><p className="mt-0.5 text-xs text-slate-600">Customer ke pichhle order cycle (default 3 din) ke hisaab se aaj jinhe paani chahiye ho sakta hai.</p></div></div>{repeatAlertsDue.length > 0 ? <div className="mt-4 divide-y divide-amber-100 rounded-xl border border-amber-100 bg-white">{repeatAlertsDue.map(({ customer, alert }) => <article key={customer.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm font-extrabold text-slate-900">{customer.name}</strong><span className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${alert.daysUntilDue === 0 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}>{alert.daysUntilDue === 0 ? "Due Today" : `${Math.abs(alert.daysUntilDue)} din overdue`}</span><span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">Every {alert.avgDays} days</span></div><p className="mt-1 text-xs text-slate-500">Last Order: <strong>{alert.lastOrderIso}</strong> • +91 {customer.phone}{customer.address ? ` • ${customer.address}` : ""}</p></div><a href={buildRepeatNudgeWhatsappUrl(customer)} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700 sm:self-center">💬 WhatsApp Nudge</a></article>)}</div> : <p className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-bold text-emerald-800">✅ Aaj koi repeat follow-up overdue nahi hai — sabhi customers ke paas paani available hai.</p>}</section><section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-extrabold">♻️ Khali Jar Tracker &amp; 1-Click WhatsApp Bill</h2><p className="mt-0.5 text-sm text-slate-500">1 second mein +1 / -1 se Empty Returned update karein ya seedhe WhatsApp Bill bhejein.</p></div><button onClick={() => setTab("khata")} className="text-sm font-bold text-cyan-800 hover:underline">Full Khata Book →</button></div><div className="mt-4 divide-y divide-slate-100">{customers.slice(0, 6).map((cust) => { const s = summarizeCustomer(cust); const waHref = buildWhatsappMessage(cust, s, siteSettings); return <article key={cust.id} className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm font-extrabold text-slate-900">{cust.name}</strong><span className="text-xs text-slate-500">+91 {cust.phone}</span><span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${s.pendingEmptyJars > 0 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>Pending Empty: {s.pendingEmptyJars}</span></div><div className="mt-1 flex flex-wrap gap-3 text-xs font-semibold text-slate-600"><span>Delivered: {s.totalJarsDelivered}</span><span>Empty Returned: {s.emptyJarsReturned}</span><span className={s.due > 0 ? "text-rose-700" : "text-emerald-700"}>{s.due > 0 ? `Baaki: ${money(s.due)}` : "Clear ✓"}</span></div></div><div className="flex flex-wrap items-center gap-2"><div className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-xs"><span className="font-bold text-sky-900">Empty:</span><button type="button" onClick={() => quickAdjustOverviewEmptyJar(cust.id, -1)} disabled={s.emptyJarsReturned <= 0} className="grid size-6 place-items-center rounded bg-white font-black text-slate-700 shadow-xs hover:bg-rose-50 disabled:opacity-40">−1</button><strong className="min-w-[20px] text-center font-black text-sky-950">{s.emptyJarsReturned}</strong><button type="button" onClick={() => quickAdjustOverviewEmptyJar(cust.id, 1)} className="grid size-6 place-items-center rounded bg-cyan-700 font-black text-white hover:bg-cyan-800">+1</button></div><a href={waHref} target="_blank" rel="noreferrer" className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700">💬 Send WhatsApp Bill</a></div></article>; })}</div></section><div className="grid gap-6 xl:grid-cols-[1.4fr_.8fr]"><section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div><h2 className="font-extrabold">Recent orders</h2><p className="mt-1 text-sm text-slate-500">Latest saved bookings · Total order value {money(totalRevenue)}</p></div><button onClick={() => setTab("orders")} className="text-sm font-bold text-cyan-800 hover:underline">View all →</button></div><div className="mt-4 divide-y divide-slate-100">{orders.slice(0, 5).map((order) => <OrderRow key={order.id} order={order} onChangeStatus={changeStatus} onConfirmUtr={confirmUtrOrder} compact />)}{orders.length === 0 && <EmptyOrders />}</div></section><div className="space-y-4"><section className="rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-5 shadow-sm"><h2 className="font-extrabold text-cyan-950">🚚 Delivery Boy Daily Tally</h2><p className="mt-1 text-sm text-slate-600">Subah loaded vs shaam return aur Cash/UPI leakage 1 minute mein pakdein.</p><button onClick={() => setTab("dispatch")} className="mt-4 w-full rounded-xl bg-sky-950 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-sky-900">Open Daily Dispatch / Hisaab →</button></section><section className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-5 shadow-sm"><h2 className="font-extrabold text-amber-950">🎛️ Offer, Discount &amp; Site Control</h2><p className="mt-1 text-sm text-slate-600">Diwali/Festival offer, {siteSettings.bulkDiscountPercent}% discount, rates aur phone/UPI khud badlein.</p><button onClick={() => setTab("siteControl")} className="mt-4 w-full rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-amber-700">Open Website Control →</button></section><section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="font-extrabold">Live service status</h2><p className="mt-1 text-sm text-slate-500">What customers see on the website</p><div className="mt-4 rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase tracking-widest text-slate-400">Mode</p><p className="mt-1 font-extrabold">{tempo.mode === "manual" ? "Manual update" : "Automatic schedule"}</p><p className="mt-3 text-xs font-bold uppercase tracking-widest text-slate-400">TDS reading</p><p className="mt-1 font-extrabold">{tempo.tds || 78} ppm</p>{tempo.message && <p className="mt-2 text-sm text-slate-600">{tempo.message}</p>}</div><button onClick={() => setTab("tempo")} className="mt-4 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold hover:bg-slate-50">Update status</button></section></div></div></div>}
+      {tab === "overview" && (
+        <div className="space-y-6">
+          <PageHeader
+            icon={LayoutDashboard}
+            badge={`${siteSettings.brandTitle || "Pure Aqua"} · Balidih, Bokaro`}
+            title="Operations & Water Business Overview"
+            description="Live Khata balances, empty jar circulation, daily dispatch tallies, and repeat delivery alerts synced with Firebase."
+            actions={
+              <>
+                <button
+                  type="button"
+                  onClick={() => setTab("khata")}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-sky-950 shadow-xs transition hover:bg-sky-50"
+                >
+                  <BookOpen className="size-3.5" />
+                  Open Khata Book
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("dispatch")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-xs transition hover:bg-white/20"
+                >
+                  <Truck className="size-3.5" />
+                  Daily Dispatch
+                </button>
+              </>
+            }
+          />
 
-        {tab === "dispatch" && <DailyDispatch dispatches={dispatches} onSaveDispatch={handleSaveDispatch} onDeleteDispatch={handleDeleteDispatch} siteSettings={siteSettings} firebaseStatus={firebaseStatus} />}
+          {/* 4 KPI Stat Cards */}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Empty Jars in Market"
+              value={`${marketEmptyJars} Jars`}
+              hint={`${customers.length} accounts (Delivered − Returned)`}
+              icon={Package}
+              tone="blue"
+            />
+            <StatCard
+              label="Pani Khatam Alerts"
+              value={repeatAlertsDue.length}
+              hint="Due today or overdue repeat cycle"
+              icon={BellRing}
+              tone={repeatAlertsDue.length > 0 ? "amber" : "emerald"}
+            />
+            <StatCard
+              label="Market Udhaar (Due)"
+              value={money(marketPendingUdhaar)}
+              hint="Pending collection across Khata"
+              icon={IndianRupee}
+              tone={marketPendingUdhaar > 0 ? "rose" : "emerald"}
+            />
+            <StatCard
+              label="Daily Tally Alerts"
+              value={dispatchLeakageCount}
+              hint={dispatchLeakageCount > 0 ? "Mismatch detected — check Dispatch" : `${dispatches.length} tallies all clear`}
+              icon={Truck}
+              tone={dispatchLeakageCount > 0 ? "rose" : "emerald"}
+              alert={dispatchLeakageCount > 0}
+            />
+          </div>
 
-        {tab === "siteControl" && <SiteControl settings={siteSettings} onChangeSettings={setSiteSettings} />}
+          {/* Real-data Analytics Charts */}
+          <OverviewCharts customers={customers} dispatches={dispatches} orders={orders} />
 
-        {tab === "khata" && <KhataBook orders={orders} siteSettings={siteSettings} customers={customers} onChangeCustomers={persistCustomers} firebaseStatus={firebaseStatus} />}
+          {/* Smart Repeat Alert */}
+          <SectionCard
+            title={`Pani Khatam Hone Wala Hai (${repeatAlertsDue.length})`}
+            subtitle="Based on each customer's past order cycle (default 3 days)"
+            icon={BellRing}
+            className="border-amber-200/80"
+          >
+            {repeatAlertsDue.length > 0 ? (
+              <div className="divide-y divide-slate-100 rounded-xl border border-amber-100 bg-amber-50/25">
+                {repeatAlertsDue.map(({ customer, alert }) => (
+                  <article
+                    key={customer.id}
+                    className="flex flex-col gap-3 px-4 py-3.5 transition hover:bg-amber-50/50 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <strong className="text-sm font-extrabold text-slate-900">{customer.name}</strong>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                            alert.daysUntilDue === 0 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"
+                          }`}
+                        >
+                          {alert.daysUntilDue === 0 ? "Due Today" : `${Math.abs(alert.daysUntilDue)} din overdue`}
+                        </span>
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+                          Every {alert.avgDays} days
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Last Order: <strong>{alert.lastOrderIso}</strong> • +91 {customer.phone}
+                        {customer.address ? ` • ${customer.address}` : ""}
+                      </p>
+                    </div>
+                    <a
+                      href={buildRepeatNudgeWhatsappUrl(customer)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700 sm:self-center"
+                    >
+                      <MessageCircle className="size-3.5" />
+                      WhatsApp Nudge
+                    </a>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-bold text-emerald-800">
+                <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
+                Aaj koi repeat follow-up overdue nahi hai — sabhi customers ke paas paani available hai.
+              </div>
+            )}
+          </SectionCard>
 
-        {tab === "orders" && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="grid gap-3 border-b border-slate-200 p-4 sm:grid-cols-[1fr_210px]"><label className="relative"><span className="sr-only">Search orders</span><span className="pointer-events-none absolute left-3 top-2.5 text-slate-400">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-50" placeholder="Search name, phone, address…"/></label><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold outline-none focus:border-cyan-500"><option value="all">All statuses</option><option value="pending_call">Call pending</option><option value="ready_tempo">Ready for tempo</option><option value="delivered">Delivered</option></select></div><div className="divide-y divide-slate-100">{visibleOrders.map((order) => <OrderRow key={order.id} order={order} onChangeStatus={changeStatus} onConfirmUtr={confirmUtrOrder} onRemove={removeOrder} />)}{visibleOrders.length === 0 && <EmptyOrders />}</div></section>}
+          {/* Khali Jar Tracker & 1-Click WhatsApp Bill */}
+          <SectionCard
+            title="Khali Jar Tracker & 1-Click WhatsApp Bill"
+            subtitle="Quick +1 / -1 Empty Returned update ya seedhe WhatsApp Bill bhejein"
+            icon={RefreshCw}
+            action={
+              <button
+                type="button"
+                onClick={() => setTab("khata")}
+                className="inline-flex items-center gap-1 text-xs font-extrabold text-sky-700 hover:text-sky-900"
+              >
+                Full Khata Book
+                <ArrowRight className="size-3.5" />
+              </button>
+            }
+          >
+            <div className="divide-y divide-slate-100">
+              {customers.slice(0, 6).map((cust) => {
+                const s = summarizeCustomer(cust);
+                const waHref = buildWhatsappMessage(cust, s, siteSettings);
+                return (
+                  <article
+                    key={cust.id}
+                    className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <strong className="text-sm font-extrabold text-slate-900">{cust.name}</strong>
+                        <span className="text-xs text-slate-500">+91 {cust.phone}</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                            s.pendingEmptyJars > 0 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          Pending Empty: {s.pendingEmptyJars}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-3 text-xs font-semibold text-slate-600">
+                        <span>Delivered: {s.totalJarsDelivered}</span>
+                        <span>Empty Returned: {s.emptyJarsReturned}</span>
+                        <span className={s.due > 0 ? "text-rose-700" : "text-emerald-700"}>
+                          {s.due > 0 ? `Baaki: ${money(s.due)}` : "Clear ✓"}
+                        </span>
+                      </div>
+                    </div>
 
-        {tab === "tempo" && <div className="grid gap-6 xl:grid-cols-[1fr_.8fr]"><form onSubmit={saveTempo} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"><h2 className="text-lg font-extrabold">Tempo status</h2><p className="mt-1 text-sm text-slate-500">Update the service strip and water reading shown on the home page.</p><div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1"><button type="button" onClick={() => setTempo({ ...tempo, mode: "auto", message: "" })} className={`rounded-lg px-3 py-2.5 text-sm font-bold ${tempo.mode === "auto" ? "bg-white text-cyan-800 shadow-sm" : "text-slate-500"}`}>Automatic schedule</button><button type="button" onClick={() => setTempo({ ...tempo, mode: "manual" })} className={`rounded-lg px-3 py-2.5 text-sm font-bold ${tempo.mode === "manual" ? "bg-white text-cyan-800 shadow-sm" : "text-slate-500"}`}>Manual message</button></div>{tempo.mode === "manual" && <div className="mt-5"><label htmlFor="tempo-message" className="text-sm font-bold">Customer status message</label><textarea id="tempo-message" rows={3} value={tempo.message} onChange={(event) => setTempo({ ...tempo, message: event.target.value })} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-cyan-500" placeholder="For example: Tempo Kurmidih route pe hai"/><div className="mt-3 flex flex-wrap gap-2">{["🟢 Tempo abhi Balidih route pe hai", "🟡 Agla tempo round 4:30 PM", "🔴 Aaj delivery band hai"].map((message) => <button type="button" key={message} onClick={() => setTempo({ ...tempo, message })} className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-cyan-50 hover:text-cyan-800">{message}</button>)}</div></div>}<div className="mt-5"><label htmlFor="tds-value" className="text-sm font-bold">TDS reading (ppm)</label><input id="tds-value" type="number" min="10" max="500" value={tempo.tds} onChange={(event) => setTempo({ ...tempo, tds: event.target.value })} className="mt-2 block w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-cyan-500"/></div>{savedMessage && <p role="status" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{savedMessage}</p>}<button className="mt-5 rounded-xl bg-cyan-700 px-5 py-3 font-bold text-white hover:bg-cyan-800">Save service status</button></form><section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"><Icon>👁</Icon><h2 className="mt-4 text-lg font-extrabold">Customer preview</h2><p className="mt-1 text-sm text-slate-500">Approximate live status strip preview</p><div className="mt-5 rounded-xl bg-sky-950 px-4 py-4 text-sm font-semibold text-white"><span className="mr-2 inline-block size-2 rounded-full bg-emerald-400"/>{tempo.mode === "manual" && tempo.message ? tempo.message : "Rozana Tempo: Subah 7:00–11:00 AM & Shaam 4:00–8:00 PM · Call karein"}</div><div className="mt-4 rounded-xl bg-cyan-50 p-4"><p className="text-xs font-bold uppercase tracking-widest text-cyan-800">TDS shown on home</p><p className="mt-1 text-2xl font-black text-slate-900">{tempo.tds || 78} <span className="text-sm font-semibold text-slate-500">ppm</span></p></div><p className="mt-4 text-xs leading-5 text-slate-400">Status aur TDS changes is browser ke local storage mein turant save aur sync hote hain.</p></section></div>}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-xs">
+                        <span className="font-bold text-sky-900">Empty:</span>
+                        <button
+                          type="button"
+                          onClick={() => quickAdjustOverviewEmptyJar(cust.id, -1)}
+                          disabled={s.emptyJarsReturned <= 0}
+                          className="grid size-6 place-items-center rounded bg-white font-black text-slate-700 shadow-2xs hover:bg-rose-50 disabled:opacity-40"
+                        >
+                          −1
+                        </button>
+                        <strong className="min-w-[20px] text-center font-black text-sky-950">{s.emptyJarsReturned}</strong>
+                        <button
+                          type="button"
+                          onClick={() => quickAdjustOverviewEmptyJar(cust.id, 1)}
+                          className="grid size-6 place-items-center rounded bg-sky-700 font-black text-white hover:bg-sky-800"
+                        >
+                          +1
+                        </button>
+                      </div>
 
-      </section>
-    </div>
-  </main>;
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700"
+                      >
+                        <MessageCircle className="size-3.5" />
+                        Send WhatsApp Bill
+                      </a>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </SectionCard>
+
+          {/* Recent Orders + Quick Action Cards */}
+          <div className="grid gap-6 xl:grid-cols-[1.4fr_.8fr]">
+            <SectionCard
+              title="Recent Orders"
+              subtitle={`Latest saved bookings · Total order value ${money(totalRevenue)}`}
+              icon={ReceiptText}
+              action={
+                <button
+                  type="button"
+                  onClick={() => setTab("orders")}
+                  className="inline-flex items-center gap-1 text-xs font-extrabold text-sky-700 hover:text-sky-900"
+                >
+                  View all
+                  <ArrowRight className="size-3.5" />
+                </button>
+              }
+            >
+              <div className="divide-y divide-slate-100">
+                {orders.slice(0, 5).map((order) => (
+                  <OrderRow
+                    key={order.id}
+                    order={order}
+                    onChangeStatus={changeStatus}
+                    onConfirmUtr={confirmUtrOrder}
+                    compact
+                  />
+                ))}
+                {orders.length === 0 && <EmptyOrders />}
+              </div>
+            </SectionCard>
+
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50 via-white to-cyan-50 p-5 shadow-xs">
+                <div className="flex items-center gap-2 text-sky-950">
+                  <Truck className="size-5 text-sky-700" />
+                  <h2 className="font-extrabold">Delivery Boy Daily Tally</h2>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  Subah loaded vs shaam return aur Cash/UPI leakage 1 minute mein pakdein.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTab("dispatch")}
+                  className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-sky-950 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-sky-900"
+                >
+                  Open Daily Dispatch
+                  <ArrowRight className="size-3.5" />
+                </button>
+              </div>
+
+              <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/70 via-white to-white p-5 shadow-xs">
+                <div className="flex items-center gap-2 text-amber-950">
+                  <SlidersHorizontal className="size-5 text-amber-600" />
+                  <h2 className="font-extrabold">Offers, Rates &amp; Site Control</h2>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  Festival offer banner, {siteSettings.bulkDiscountPercent}% bulk discount, rates aur phone/UPI badlein.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTab("siteControl")}
+                  className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-amber-700"
+                >
+                  Open Settings &amp; Site
+                  <ArrowRight className="size-3.5" />
+                </button>
+              </div>
+
+              <SectionCard title="Live Service Status" subtitle="What customers see on the website" icon={Gauge}>
+                <div className="space-y-3 rounded-xl bg-slate-50 p-4">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Mode</p>
+                    <p className="mt-0.5 text-sm font-extrabold text-slate-900">
+                      {tempo.mode === "manual" ? "Manual update" : "Automatic schedule"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">TDS Reading</p>
+                    <p className="mt-0.5 text-sm font-extrabold text-sky-900">{tempo.tds || 78} ppm</p>
+                  </div>
+                  {tempo.message && <p className="text-xs text-slate-600">{tempo.message}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab("tempo")}
+                  className="mt-4 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                >
+                  Update Status &amp; TDS
+                </button>
+              </SectionCard>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === "dispatch" && (
+        <DailyDispatch
+          dispatches={dispatches}
+          onSaveDispatch={handleSaveDispatch}
+          onDeleteDispatch={handleDeleteDispatch}
+          siteSettings={siteSettings}
+          firebaseStatus={firebaseStatus}
+        />
+      )}
+
+      {tab === "siteControl" && (
+        <SiteControl
+          settings={siteSettings}
+          onChangeSettings={setSiteSettings}
+          onResetDemoKhata={handleResetDemoKhata}
+          onClearAllOrders={handleClearAllOrders}
+        />
+      )}
+
+      {tab === "khata" && (
+        <KhataBook
+          orders={orders}
+          siteSettings={siteSettings}
+          customers={customers}
+          onChangeCustomers={persistCustomers}
+          archivedCustomers={archivedCustomers}
+          onChangeArchivedCustomers={persistArchivedCustomers}
+          firebaseStatus={firebaseStatus}
+          showDemoReset={false}
+        />
+      )}
+
+      {tab === "intelligence" && (
+        <PureAquaIntelligence
+          customers={customers}
+          dispatches={dispatches}
+          focusAskTick={askFocusTick}
+        />
+      )}
+
+      {tab === "orders" && (
+        <div className="space-y-6">
+          <PageHeader
+            icon={ReceiptText}
+            badge="Customer Bookings"
+            title="Website Orders & Payment Verification"
+            description="Track pending calls, confirm 12-digit UPI UTR payments, update tempo dispatch status, and export CSV."
+            actions={
+              <button
+                type="button"
+                onClick={exportOrders}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-sky-950 shadow-xs transition hover:bg-sky-50"
+              >
+                <Download className="size-3.5" />
+                Download CSV
+              </button>
+            }
+          />
+
+          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+            <div className="grid gap-3 border-b border-slate-200 p-4 sm:grid-cols-[1fr_220px]">
+              <label className="relative">
+                <span className="sr-only">Search orders</span>
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-50"
+                  placeholder="Search name, phone, address…"
+                />
+              </label>
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold outline-none focus:border-sky-500"
+              >
+                <option value="all">All statuses</option>
+                <option value="pending_call">Call pending</option>
+                <option value="ready_tempo">Ready for tempo</option>
+                <option value="delivered">Delivered</option>
+              </select>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {visibleOrders.map((order) => (
+                <OrderRow
+                  key={order.id}
+                  order={order}
+                  onChangeStatus={changeStatus}
+                  onConfirmUtr={confirmUtrOrder}
+                  onRemove={removeOrder}
+                />
+              ))}
+              {visibleOrders.length === 0 && <EmptyOrders />}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {tab === "tempo" && (
+        <div className="space-y-6">
+          <PageHeader
+            icon={Radio}
+            badge="Live Plant & Delivery Strip"
+            title="Tempo Route Status & Water TDS Reading"
+            description="Update the live service banner and RO TDS ppm reading displayed to customers on the website."
+          />
+
+          <div className="grid gap-6 xl:grid-cols-[1fr_.85fr]">
+            <form
+              onSubmit={saveTempo}
+              className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-7"
+            >
+              <h2 className="text-lg font-extrabold text-slate-900">Service Mode &amp; TDS Control</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Choose automatic schedule or broadcast a custom tempo route update.
+              </p>
+
+              <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => setTempo({ ...tempo, mode: "auto", message: "" })}
+                  className={`rounded-lg px-3 py-2.5 text-xs font-bold transition sm:text-sm ${
+                    tempo.mode === "auto" ? "bg-white text-sky-900 shadow-xs" : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Automatic schedule
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTempo({ ...tempo, mode: "manual" })}
+                  className={`rounded-lg px-3 py-2.5 text-xs font-bold transition sm:text-sm ${
+                    tempo.mode === "manual" ? "bg-white text-sky-900 shadow-xs" : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Manual message
+                </button>
+              </div>
+
+              {tempo.mode === "manual" && (
+                <div className="mt-5">
+                  <label htmlFor="tempo-message" className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                    Customer status message
+                  </label>
+                  <textarea
+                    id="tempo-message"
+                    rows={3}
+                    value={tempo.message}
+                    onChange={(event) => setTempo({ ...tempo, message: event.target.value })}
+                    className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-50"
+                    placeholder="For example: Tempo Kurmidih route pe hai"
+                  />
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {[
+                      "🟢 Tempo abhi Balidih route pe hai",
+                      "🟡 Agla tempo round 4:30 PM",
+                      "🔴 Aaj delivery band hai",
+                    ].map((message) => (
+                      <button
+                        type="button"
+                        key={message}
+                        onClick={() => setTempo({ ...tempo, message })}
+                        className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-sky-200 hover:bg-sky-50 hover:text-sky-900"
+                      >
+                        {message}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-5">
+                <label htmlFor="tds-value" className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                  TDS reading (ppm)
+                </label>
+                <input
+                  id="tds-value"
+                  type="number"
+                  min="10"
+                  max="500"
+                  value={tempo.tds}
+                  onChange={(event) => setTempo({ ...tempo, tds: event.target.value })}
+                  className="mt-2 block w-full rounded-xl border border-slate-200 px-4 py-3 text-base font-extrabold text-sky-950 outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-50"
+                />
+              </div>
+
+              {savedMessage && (
+                <p role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-800">
+                  {savedMessage}
+                </p>
+              )}
+
+              <button className="mt-5 inline-flex items-center gap-2 rounded-xl bg-sky-950 px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-sky-900">
+                Save Service Status
+              </button>
+            </form>
+
+            <SectionCard title="Customer Preview" subtitle="Approximate live status strip preview" icon={Eye}>
+              <div className="rounded-xl bg-gradient-to-r from-sky-950 to-cyan-900 px-4 py-4 text-sm font-semibold text-white shadow-xs">
+                <span className="mr-2 inline-block size-2 rounded-full bg-emerald-400" />
+                {tempo.mode === "manual" && tempo.message
+                  ? tempo.message
+                  : "Rozana Tempo: Subah 7:00–11:00 AM & Shaam 4:00–8:00 PM · Call karein"}
+              </div>
+              <div className="mt-4 rounded-xl border border-sky-100 bg-sky-50/70 p-4">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-sky-800">TDS shown on home</p>
+                <p className="mt-1 text-3xl font-black text-slate-900 tabular-nums">
+                  {tempo.tds || 78} <span className="text-sm font-semibold text-slate-500">ppm</span>
+                </p>
+              </div>
+              <p className="mt-4 text-xs leading-5 text-slate-400">
+                Status aur TDS changes is browser ke local storage mein turant save aur sync hote hain.
+              </p>
+            </SectionCard>
+          </div>
+        </div>
+      )}
+    </AdminShell>
+  );
 }
 
 function StatusBadge({ status }) {
   const item = STATUS[status] || STATUS.pending_call;
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${item.color}`}>{item.label}</span>;
+  return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${item.color}`}>{item.label}</span>;
 }
 
 function PaymentBadge({ order }) {
   if (order.paymentStatus === "paid_verified") {
-    return <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">💚 PAID ({order.paymentId})</span>;
+    return (
+      <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
+        PAID ({order.paymentId})
+      </span>
+    );
   }
   if (order.paymentStatus === "paid_demo") {
-    return <span className="inline-flex rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-extrabold text-sky-800">🧪 TEST PAID ({order.paymentId})</span>;
+    return (
+      <span className="inline-flex rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-extrabold text-sky-800">
+        TEST PAID ({order.paymentId})
+      </span>
+    );
   }
   if (order.paymentStatus === "utr_submitted") {
-    return <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800">🟡 {order.paymentId} (Verify)</span>;
+    return (
+      <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800">
+        {order.paymentId} (Verify)
+      </span>
+    );
   }
-  return <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">💵 Cash / Pending</span>;
+  return (
+    <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+      Cash / Pending
+    </span>
+  );
 }
 
 function OrderRow({ order, onChangeStatus, onConfirmUtr, onRemove, compact = false }) {
-  return <article className={`flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between ${compact ? "" : "px-4 sm:px-5"}`}><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-slate-900">{order.customerName || "Customer"}</strong><StatusBadge status={order.status}/><PaymentBadge order={order} /><span className="text-xs text-slate-400">{order.id}</span></div><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500"><a className="hover:text-cyan-700" href={`tel:${order.phone}`}>{order.phone}</a><span>{order.modeLabel || order.mode}</span><span>{order.jars} jars · {money(order.amount)}</span></div><p className="mt-1 truncate text-xs text-slate-500">{[order.address, order.landmark, order.slot].filter(Boolean).join(" · ")}</p></div><div className="flex shrink-0 flex-wrap items-center gap-2">{order.paymentStatus === "utr_submitted" && onConfirmUtr && <button onClick={() => onConfirmUtr(order.id)} className="rounded-lg bg-emerald-600 px-2.5 py-2 text-xs font-bold text-white hover:bg-emerald-700">✓ Confirm UTR Paid</button>}<a href={`https://wa.me/91${String(order.phone || "").replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-50">WhatsApp</a><select aria-label={`Update ${order.id} status`} value={STATUS[order.status] ? order.status : "pending_call"} onChange={(event) => onChangeStatus(order.id, event.target.value)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700">{Object.entries(STATUS).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}</select>{onRemove && <button onClick={() => onRemove(order.id)} aria-label={`Remove ${order.id}`} className="rounded-lg px-2 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50">Remove</button>}</div></article>;
+  return (
+    <article
+      className={`flex flex-col gap-3 py-4 transition hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between ${
+        compact ? "" : "px-4 sm:px-5"
+      }`}
+    >
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <strong className="text-sm font-extrabold text-slate-900">{order.customerName || "Customer"}</strong>
+          <StatusBadge status={order.status} />
+          <PaymentBadge order={order} />
+          <span className="text-xs text-slate-400">{order.id}</span>
+        </div>
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
+          <a className="font-semibold hover:text-sky-700" href={`tel:${order.phone}`}>
+            {order.phone}
+          </a>
+          <span>{order.modeLabel || order.mode}</span>
+          <span className="font-bold text-slate-700">
+            {order.jars} jars · {money(order.amount)}
+          </span>
+        </div>
+        <p className="mt-1 truncate text-xs text-slate-500">
+          {[order.address, order.landmark, order.slot].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {order.paymentStatus === "utr_submitted" && onConfirmUtr && (
+          <button
+            type="button"
+            onClick={() => onConfirmUtr(order.id)}
+            className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700"
+          >
+            ✓ Confirm UTR Paid
+          </button>
+        )}
+        <a
+          href={`https://wa.me/91${String(order.phone || "").replace(/\D/g, "")}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-50"
+        >
+          <MessageCircle className="size-3.5" />
+          WhatsApp
+        </a>
+        <select
+          aria-label={`Update ${order.id} status`}
+          value={STATUS[order.status] ? order.status : "pending_call"}
+          onChange={(event) => onChangeStatus(order.id, event.target.value)}
+          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-sky-500"
+        >
+          {Object.entries(STATUS).map(([key, value]) => (
+            <option key={key} value={key}>
+              {value.label}
+            </option>
+          ))}
+        </select>
+        {onRemove && (
+          <button
+            type="button"
+            onClick={() => onRemove(order.id)}
+            aria-label={`Remove ${order.id}`}
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        )}
+      </div>
+    </article>
+  );
 }
 
 function EmptyOrders() {
-  return <div className="px-5 py-12 text-center"><span className="text-3xl">🧾</span><p className="mt-3 font-bold text-slate-700">No matching orders</p><p className="mt-1 text-sm text-slate-500">Try another search or status filter.</p></div>;
+  return (
+    <div className="px-5 py-12 text-center">
+      <ReceiptText className="mx-auto size-8 text-slate-300" />
+      <p className="mt-3 text-sm font-bold text-slate-700">No matching orders</p>
+      <p className="mt-1 text-xs text-slate-500">Try another search or status filter.</p>
+    </div>
+  );
 }

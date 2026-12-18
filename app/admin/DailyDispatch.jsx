@@ -1,6 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  IndianRupee,
+  Package,
+  Trash2,
+  Truck,
+} from "lucide-react";
+import { PageHeader, SectionCard, StatCard } from "./components/AdminUI";
 
 const money = (v) => `₹${Math.abs(Number(v || 0)).toLocaleString("en-IN")}`;
 
@@ -151,7 +161,7 @@ export default function DailyDispatch({
       {toast && (
         <div
           role="status"
-          className={`rounded-2xl border px-4 py-3 text-sm font-bold shadow-sm ${
+          className={`rounded-2xl border px-4 py-3 text-xs font-bold shadow-xs sm:text-sm ${
             toast.includes("Shortage")
               ? "border-rose-300 bg-rose-50 text-rose-900"
               : "border-emerald-200 bg-emerald-50 text-emerald-900"
@@ -161,83 +171,76 @@ export default function DailyDispatch({
         </div>
       )}
 
-      {/* Top Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-sky-950 via-sky-900 to-cyan-800 p-5 text-white shadow-md">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-cyan-100">
-            🚚 Delivery Boy Daily Tally • Leakage Control
-          </span>
-          <h2 className="mt-2 text-xl font-black tracking-tight sm:text-2xl">
-            Subah Loaded vs Shaam Return &amp; Cash/UPI Match
-          </h2>
-          <p className="mt-0.5 text-xs text-sky-100 sm:text-sm">
-            1 minute mein check karein ki gaadi se kitna jar bika, kitna khali wapas aaya, aur cash/UPI kam toh nahi hai.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-xl bg-white/15 px-3 py-2 text-xs font-bold">
-            {firebaseStatus === "connected" ? "🔥 Firebase Synced" : "💾 Local Cache"}
-          </span>
-          {dispatches.length > 0 && (
-            <button
-              type="button"
-              onClick={exportCsv}
-              className="rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20"
-            >
-              📥 CSV Export
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        icon={Truck}
+        badge="Delivery Boy Daily Tally • Leakage Control"
+        title="Subah Loaded vs Shaam Return & Cash/UPI Match"
+        description="1 minute mein check karein ki gaadi se kitna jar bika, kitna khali wapas aaya, aur cash/UPI kam toh nahi hai."
+        actions={
+          <>
+            <span className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white">
+              {firebaseStatus === "connected" ? "Firebase Synced" : "Local Cache"}
+            </span>
+            {dispatches.length > 0 && (
+              <button
+                type="button"
+                onClick={exportCsv}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-sky-950 shadow-xs transition hover:bg-sky-50"
+              >
+                <Download className="size-3.5" />
+                CSV Export
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Jars Sold</p>
-          <p className="mt-2 text-3xl font-black text-slate-900">{summary.totalJarsSold}</p>
-          <p className="mt-1 text-xs text-slate-500">{dispatches.length} dispatch entries</p>
-        </article>
-        <article className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Cash + UPI Collected</p>
-          <p className="mt-2 text-3xl font-black text-emerald-700">{money(summary.totalCollected)}</p>
-          <p className="mt-1 text-xs text-slate-500">Delivery boys se jama</p>
-        </article>
-        <article className={`rounded-2xl border p-5 shadow-sm ${summary.totalJarShortage > 0 ? "border-rose-300 bg-rose-50" : "border-slate-200 bg-white"}`}>
-          <p className={`text-xs font-bold uppercase tracking-wider ${summary.totalJarShortage > 0 ? "text-rose-700" : "text-slate-500"}`}>
-            Empty Jar Shortage
-          </p>
-          <p className={`mt-2 text-3xl font-black ${summary.totalJarShortage > 0 ? "text-rose-700" : "text-emerald-700"}`}>
-            {summary.totalJarShortage} Jars
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {summary.totalJarShortage > 0 ? "⚠️ Khali jar kam wapas aaye" : "Koi empty jar missing nahi"}
-          </p>
-        </article>
-        <article className={`rounded-2xl border p-5 shadow-sm ${summary.totalCashShortage > 0 ? "border-rose-300 bg-rose-50" : "border-slate-200 bg-white"}`}>
-          <p className={`text-xs font-bold uppercase tracking-wider ${summary.totalCashShortage > 0 ? "text-rose-700" : "text-slate-500"}`}>
-            Cash / Payment Shortage
-          </p>
-          <p className={`mt-2 text-3xl font-black ${summary.totalCashShortage > 0 ? "text-rose-700" : "text-emerald-700"}`}>
-            {money(summary.totalCashShortage)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {summary.leakageDays > 0 ? `${summary.leakageDays} entry mein mismatch` : "Sabhi hisaab clear"}
-          </p>
-        </article>
+        <StatCard
+          label="Total Jars Sold"
+          value={summary.totalJarsSold}
+          hint={`${dispatches.length} dispatch entries`}
+          icon={Package}
+          tone="blue"
+        />
+        <StatCard
+          label="Cash + UPI Collected"
+          value={money(summary.totalCollected)}
+          hint="Delivery boys se jama"
+          icon={IndianRupee}
+          tone="emerald"
+        />
+        <StatCard
+          label="Empty Jar Shortage"
+          value={`${summary.totalJarShortage} Jars`}
+          hint={summary.totalJarShortage > 0 ? "Khali jar kam wapas aaye" : "Koi empty jar missing nahi"}
+          icon={AlertTriangle}
+          tone={summary.totalJarShortage > 0 ? "rose" : "emerald"}
+          alert={summary.totalJarShortage > 0}
+        />
+        <StatCard
+          label="Cash / Payment Shortage"
+          value={money(summary.totalCashShortage)}
+          hint={summary.leakageDays > 0 ? `${summary.leakageDays} entry mein mismatch` : "Sabhi hisaab clear"}
+          icon={AlertTriangle}
+          tone={summary.totalCashShortage > 0 ? "rose" : "emerald"}
+          alert={summary.totalCashShortage > 0}
+        />
       </div>
 
       {/* Main Split: Form + Live Verification */}
       <div className="grid gap-6 xl:grid-cols-[1.1fr_.9fr]">
-        <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <h3 className="text-lg font-extrabold text-slate-900">Naya Daily Dispatch Tally Darj Karein</h3>
+            <h3 className="text-base font-extrabold text-slate-900 sm:text-lg">Naya Daily Dispatch Tally Darj Karein</h3>
             <div className="flex flex-wrap gap-1.5">
               {["Raju", "Sonu", "Munna"].map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => updateField("boyName", preset)}
-                  className="rounded-full border border-cyan-200 bg-cyan-50 px-2.5 py-1 text-xs font-bold text-cyan-900 hover:bg-cyan-100"
+                  className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-900 transition hover:bg-sky-100"
                 >
                   {preset}
                 </button>
@@ -252,7 +255,7 @@ export default function DailyDispatch({
                 type="date"
                 value={form.date}
                 onChange={(e) => updateField("date", e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold outline-none focus:border-cyan-500"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold outline-none focus:border-sky-500"
                 required
               />
             </div>
@@ -263,7 +266,7 @@ export default function DailyDispatch({
                 value={form.boyName}
                 onChange={(e) => updateField("boyName", e.target.value)}
                 placeholder="Jaise: Raju Kumar"
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold outline-none focus:border-cyan-500"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold outline-none focus:border-sky-500"
                 required
               />
             </div>
@@ -274,7 +277,7 @@ export default function DailyDispatch({
                 min="1"
                 value={form.ratePerJar}
                 onChange={(e) => updateField("ratePerJar", e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold outline-none focus:border-cyan-500"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold outline-none focus:border-sky-500"
               />
             </div>
           </div>
@@ -287,7 +290,7 @@ export default function DailyDispatch({
                 min="0"
                 value={form.morningLoaded}
                 onChange={(e) => updateField("morningLoaded", e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-extrabold outline-none focus:border-cyan-500"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-extrabold outline-none focus:border-sky-500"
               />
             </div>
             <div>
@@ -297,7 +300,7 @@ export default function DailyDispatch({
                 min="0"
                 value={form.eveningFullReturned}
                 onChange={(e) => updateField("eveningFullReturned", e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-extrabold outline-none focus:border-cyan-500"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-extrabold outline-none focus:border-sky-500"
               />
             </div>
             <div>
@@ -307,7 +310,7 @@ export default function DailyDispatch({
                 min="0"
                 value={form.eveningEmptyReturned}
                 onChange={(e) => updateField("eveningEmptyReturned", e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-extrabold outline-none focus:border-cyan-500"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-extrabold outline-none focus:border-sky-500"
               />
             </div>
           </div>
@@ -324,13 +327,13 @@ export default function DailyDispatch({
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-cyan-800">UPI Collected (₹)</label>
+              <label className="block text-xs font-bold text-sky-800">UPI Collected (₹)</label>
               <input
                 type="number"
                 min="0"
                 value={form.upiCollected}
                 onChange={(e) => updateField("upiCollected", e.target.value)}
-                className="mt-1 w-full rounded-xl border border-cyan-200 bg-cyan-50/40 px-3 py-2 text-sm font-extrabold text-cyan-900 outline-none focus:border-cyan-500"
+                className="mt-1 w-full rounded-xl border border-sky-200 bg-sky-50/40 px-3 py-2 text-sm font-extrabold text-sky-900 outline-none focus:border-sky-500"
               />
             </div>
             <div>
@@ -340,7 +343,7 @@ export default function DailyDispatch({
                 value={form.note}
                 onChange={(e) => updateField("note", e.target.value)}
                 placeholder="Jaise: 2 jar udhaar / Kurmidih"
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-sky-500"
               />
             </div>
           </div>
@@ -349,7 +352,7 @@ export default function DailyDispatch({
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-sky-950 py-3 text-sm font-extrabold text-white shadow-md transition hover:bg-sky-900"
+            className="w-full rounded-xl bg-sky-950 py-3 text-sm font-extrabold text-white shadow-xs transition hover:bg-sky-900"
           >
             ✓ Verify &amp; Save Daily Tally
           </button>
@@ -357,27 +360,37 @@ export default function DailyDispatch({
 
         {/* Live Leakage Check Card */}
         <section
-          className={`rounded-2xl border p-5 shadow-sm ${
+          className={`rounded-2xl border p-5 shadow-xs ${
             live.hasLeakage
               ? "border-rose-300 bg-gradient-to-br from-rose-50 via-white to-rose-50"
-              : "border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-cyan-50"
+              : "border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-sky-50"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Live Tally Verification</span>
             <span
-              className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold ${
                 live.hasLeakage ? "bg-rose-600 text-white" : "bg-emerald-600 text-white"
               }`}
             >
-              {live.hasLeakage ? "🚨 Shortage / Mismatch" : "✅ 100% Clear Match"}
+              {live.hasLeakage ? (
+                <>
+                  <AlertTriangle className="size-3.5" />
+                  Shortage / Mismatch
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="size-3.5" />
+                  100% Clear Match
+                </>
+              )}
             </span>
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-slate-200 bg-white p-3.5">
               <span className="block text-[11px] font-bold text-slate-500">Jars Delivered (Sold)</span>
-              <strong className="mt-1 block text-2xl font-black text-slate-900">{live.jarsSold} Jars</strong>
+              <strong className="mt-1 block text-2xl font-black text-slate-900 tabular-nums">{live.jarsSold} Jars</strong>
               <span className="text-[11px] text-slate-400">
                 {live.morningLoaded} loaded − {live.eveningFullReturned} full wapas
               </span>
@@ -385,23 +398,22 @@ export default function DailyDispatch({
 
             <div className="rounded-xl border border-slate-200 bg-white p-3.5">
               <span className="block text-[11px] font-bold text-slate-500">Expected Collection</span>
-              <strong className="mt-1 block text-2xl font-black text-slate-900">{money(live.expectedCollection)}</strong>
+              <strong className="mt-1 block text-2xl font-black text-slate-900 tabular-nums">{money(live.expectedCollection)}</strong>
               <span className="text-[11px] text-slate-400">
                 {live.jarsSold} jars × ₹{live.rate}
               </span>
             </div>
           </div>
 
-          {/* Highlighted Mismatch Alerts */}
           <div className="mt-4 space-y-2.5">
             {live.fullReturnOverflow && (
               <div className="rounded-xl border border-rose-300 bg-rose-100 px-3.5 py-2.5 text-xs font-extrabold text-rose-900">
-                🚨 Galat Entry: Evening Returned Full ({live.eveningFullReturned}) &gt; Morning Loaded ({live.morningLoaded})!
+                Galat Entry: Evening Returned Full ({live.eveningFullReturned}) &gt; Morning Loaded ({live.morningLoaded})!
               </div>
             )}
 
             <div
-              className={`rounded-xl border px-3.5 py-3 text-sm font-extrabold ${
+              className={`rounded-xl border px-3.5 py-3 text-xs font-extrabold sm:text-sm ${
                 live.emptyJarShortage > 0
                   ? "border-rose-300 bg-rose-100 text-rose-900"
                   : "border-emerald-200 bg-emerald-50 text-emerald-900"
@@ -409,19 +421,19 @@ export default function DailyDispatch({
             >
               {live.emptyJarShortage > 0 ? (
                 <span>
-                  🚨 Empty Jar Shortage: <u>{live.emptyJarShortage} Khali Jar Kam</u> wapas aaye! ({live.jarsSold} bika, sirf {live.eveningEmptyReturned} khali mila)
+                  Empty Jar Shortage: <u>{live.emptyJarShortage} Khali Jar Kam</u> wapas aaye! ({live.jarsSold} bika, sirf {live.eveningEmptyReturned} khali mila)
                 </span>
               ) : live.emptyJarShortage < 0 ? (
                 <span>
-                  ♻️ Extra Empty Recovery: +{Math.abs(live.emptyJarShortage)} purane market wale khali jar wapas aaye!
+                  Extra Empty Recovery: +{Math.abs(live.emptyJarShortage)} purane market wale khali jar wapas aaye!
                 </span>
               ) : (
-                <span>✅ Empty Jars Match: {live.eveningEmptyReturned} bika = {live.eveningEmptyReturned} khali wapas</span>
+                <span>Empty Jars Match: {live.eveningEmptyReturned} bika = {live.eveningEmptyReturned} khali wapas</span>
               )}
             </div>
 
             <div
-              className={`rounded-xl border px-3.5 py-3 text-sm font-extrabold ${
+              className={`rounded-xl border px-3.5 py-3 text-xs font-extrabold sm:text-sm ${
                 live.cashShortage > 0
                   ? "border-rose-300 bg-rose-100 text-rose-900"
                   : "border-emerald-200 bg-emerald-50 text-emerald-900"
@@ -429,15 +441,15 @@ export default function DailyDispatch({
             >
               {live.cashShortage > 0 ? (
                 <span>
-                  🚨 Cash / Payment Shortage: <u>{money(live.cashShortage)} Kam</u> mila! (Expected {money(live.expectedCollection)}, Mila {money(live.totalCollected)})
+                  Cash / Payment Shortage: <u>{money(live.cashShortage)} Kam</u> mila! (Expected {money(live.expectedCollection)}, Mila {money(live.totalCollected)})
                 </span>
               ) : live.cashShortage < 0 ? (
                 <span>
-                  💚 Extra Vasooli: +{money(live.cashShortage)} purana udhaar mila! (Total {money(live.totalCollected)})
+                  Extra Vasooli: +{money(live.cashShortage)} purana udhaar mila! (Total {money(live.totalCollected)})
                 </span>
               ) : (
                 <span>
-                  ✅ Cash + UPI Match: {money(live.totalCollected)} poora hisaab barabar
+                  Cash + UPI Match: {money(live.totalCollected)} poora hisaab barabar
                 </span>
               )}
             </div>
@@ -446,27 +458,24 @@ export default function DailyDispatch({
       </div>
 
       {/* Saved Daily Tally History */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <div>
-            <h3 className="font-extrabold text-slate-900">Saved Daily Dispatch Records ({dispatches.length})</h3>
-            <p className="text-xs text-slate-500">Lal (Red) row matlab us din jar ya cash mein shortage mila tha.</p>
-          </div>
-        </div>
-
+      <SectionCard
+        title={`Saved Daily Dispatch Records (${dispatches.length})`}
+        subtitle="Highlighted rows indicate jar or cash shortage on that day."
+        icon={Truck}
+      >
         {dispatches.length === 0 ? (
           <div className="px-5 py-10 text-center text-sm text-slate-500">
             Abhi koi Daily Dispatch entry save nahi hai — upar form bharkar aaj ka hisaab verify karein!
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="-mx-5 -my-5 divide-y divide-slate-100">
             {dispatches.map((row) => {
               const m = evaluateDispatchMetrics(row);
               return (
                 <article
                   key={row.id}
-                  className={`flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
-                    m.hasLeakage ? "bg-rose-50/70" : "hover:bg-slate-50"
+                  className={`flex flex-col gap-3 px-5 py-4 transition sm:flex-row sm:items-center sm:justify-between ${
+                    m.hasLeakage ? "bg-rose-50/70" : "hover:bg-slate-50/70"
                   }`}
                 >
                   <div className="min-w-0">
@@ -475,17 +484,17 @@ export default function DailyDispatch({
                       <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">{row.date}</span>
                       {m.emptyJarShortage > 0 && (
                         <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
-                          🚨 Jar Shortage: {m.emptyJarShortage}
+                          Jar Shortage: {m.emptyJarShortage}
                         </span>
                       )}
                       {m.cashShortage > 0 && (
                         <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
-                          🚨 Cash Kam: {money(m.cashShortage)}
+                          Cash Kam: {money(m.cashShortage)}
                         </span>
                       )}
                       {!m.hasLeakage && (
                         <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
-                          ✅ Clear Match
+                          Clear Match
                         </span>
                       )}
                     </div>
@@ -505,16 +514,17 @@ export default function DailyDispatch({
                   <button
                     type="button"
                     onClick={() => onDeleteDispatch && onDeleteDispatch(row.id)}
-                    className="shrink-0 self-start rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 sm:self-center"
+                    className="inline-flex shrink-0 items-center gap-1 self-start rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 sm:self-center"
                   >
-                    🗑️ Delete
+                    <Trash2 className="size-3.5" />
+                    Delete
                   </button>
                 </article>
               );
             })}
           </div>
         )}
-      </section>
+      </SectionCard>
     </div>
   );
 }

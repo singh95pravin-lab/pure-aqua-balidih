@@ -1,6 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  AiAssistantPanel,
+  DataHealthPanel,
+  SmartFollowUpPanel,
+  SummaryComparisonPanel,
+} from "./components/KhataIntelligencePanels";
+import {
+  analyzeCustomerIntelligence,
+  auditKhataHealth,
+  buildFollowUpQueue,
+} from "./khataIntelligence";
 
 export const KHATA_KEY = "pure_aqua_khata_v2";
 const OWNER_UPI_ID = "Q607690620@ybl";
@@ -236,6 +247,10 @@ export function summarizeCustomer(customer) {
     const amt = Number(tx.amount || 0);
     if (tx.type === "bill") totalBill += amt;
     else if (tx.type === "payment") totalPaid += amt;
+    else if (tx.type === "adjustment") {
+      if (tx.adjustmentDirection === "credit") totalPaid += amt;
+      else totalBill += amt;
+    }
     const given = Number(tx.jarsGiven || 0);
     const returned = Number(tx.jarsReturned || 0);
     totalJarsDelivered += given;
@@ -541,7 +556,10 @@ export default function KhataBook({
   siteSettings = {},
   customers: controlledCustomers = null,
   onChangeCustomers = null,
+  archivedCustomers: controlledArchive = null,
+  onChangeArchivedCustomers = null,
   firebaseStatus = "connecting",
+  showDemoReset = false,
 }) {
   const activeUpi = siteSettings.upiId || OWNER_UPI_ID;
   const activeOwnerName = siteSettings.ownerName || "Jeeshan Ali";
@@ -549,6 +567,7 @@ export default function KhataBook({
   const activePhoneDisplay = `+91 ${activePhoneDigits}`;
   const isControlled = Array.isArray(controlledCustomers) && typeof onChangeCustomers === "function";
   const [localCustomers, setLocalCustomers] = useState([]);
+  const [localArchive, setLocalArchive] = useState([]);
   const [hydrated, setHydrated] = useState(false);
   const customers = isControlled ? controlledCustomers : localCustomers;
   const setCustomers = (updater) => {
@@ -559,6 +578,17 @@ export default function KhataBook({
       setLocalCustomers(updater);
     }
   };
+  const isArchiveControlled = Array.isArray(controlledArchive) && typeof onChangeArchivedCustomers === "function";
+  const archivedCustomers = isArchiveControlled ? controlledArchive : localArchive;
+  const setArchivedCustomers = (updater) => {
+    if (isArchiveControlled) {
+      const next = typeof updater === "function" ? updater(controlledArchive) : updater;
+      onChangeArchivedCustomers(next);
+    } else {
+      setLocalArchive(updater);
+    }
+  };
+  const [showArchiveModal, setShowArchiveModal] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all"); // all | due | overdue | settled
   const [selectedId, setSelectedId] = useState(null);
@@ -598,6 +628,18 @@ export default function KhataBook({
   const [qrShareModal, setQrShareModal] = useState(null);
   const [showMyQrModal, setShowMyQrModal] = useState(false);
 
+  // Intelligence views & traceable adjustment state
+  const [khataView, setKhataView] = useState("ledger"); // ledger | summary | followup | health | assistant
+  const [txFilter, setTxFilter] = useState("all"); // all | bill | payment | jars | adjustment
+  const [showAdjustForm, setShowAdjustForm] = useState(false);
+  const [adjustForm, setAdjustForm] = useState({
+    direction: "credit", // credit (reduces due) | debit (increases due)
+    amount: "",
+    reason: "",
+    pin: "",
+  });
+  const [adjustError, setAdjustError] = useState("");
+
   useEffect(() => {
     if (isControlled) {
       if (controlledCustomers.length > 0 && !selectedId) {
@@ -618,11 +660,9 @@ export default function KhataBook({
         }
       }
     } catch {
-      // Fallback to sample data
+      // Fallback to empty list
     }
-    const seeded = createSampleCustomers();
-    setLocalCustomers(seeded);
-    setSelectedId(seeded[0].id);
+    setLocalCustomers([]);
     setHydrated(true);
   }, [isControlled, controlledCustomers]);
 
@@ -792,6 +832,125 @@ export default function KhataBook({
     const found = customers.find((c) => c.id === selectedId) || customers[0] || null;
     return found ? { customer: found, summary: summarizeCustomer(found) } : null;
   }, [customers, selectedId]);
+
+  const selectedIntel = useMemo(
+    () => (selectedEntry ? analyzeCustomerIntelligence(selectedEntry.customer, selectedEntry.summary) : null),
+    [selectedEntry]
+  );
+
+  const followUpCount = useMemo(
+    () => buildFollowUpQueue(customers, siteSettings).length,
+    [customers, siteSettings]
+  );
+
+  const healthIssueCount = useMemo(
+    () => auditKhataHealth(customers, orders, firebaseStatus).totalIssues,
+    [customers, orders, firebaseStatus]
+  );
+
+  const filteredPassbookTxs = useMemo(() => {
+    if (!selectedEntry) return [];
+    const txs = selectedEntry.customer.transactions || [];
+    if (txFilter === "all") return txs;
+    if (txFilter === "bill") return txs.filter((t) => t.type === "bill");
+    if (txFilter === "payment") return txs.filter((t) => t.type === "payment");
+    if (txFilter === "jars") return txs.filter((t) => Number(t.jarsGiven || 0) > 0 || Number(t.jarsReturned || 0) > 0 || t.type === "note");
+    if (txFilter === "adjustment") return txs.filter((t) => t.type === "adjustment");
+    return txs;
+  }, [selectedEntry, txFilter]);
+
+  async function handleAuthorizedAdjustment(e) {
+    e.preventDefault();
+    if (!selectedEntry) return;
+    const amt = Math.max(0, Number(adjustForm.amount || 0));
+    const reason = adjustForm.reason.trim();
+
+    if (amt <= 0) {
+      setAdjustError("Sahi adjustment amount (₹) daalein.");
+      return;
+    }
+    if (reason.length < 3) {
+      setAdjustError("Adjustment ka reason likhna zaroori hai.");
+      return;
+    }
+    if (!adjustForm.pin.trim()) {
+      setAdjustError("Owner PIN daalein.");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify_pin", pin: adjustForm.pin }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.verified) {
+        setAdjustError(data?.error || "Galat Admin PIN — authorized adjustment cancel kiya gaya.");
+        return;
+      }
+    } catch {
+      setAdjustError("Server PIN verification failed.");
+      return;
+    }
+    setAdjustError("");
+
+    const newTx = {
+      id: `ADJ-${Date.now()}`,
+      type: "adjustment",
+      adjustmentDirection: adjustForm.direction,
+      amount: amt,
+      jarsGiven: 0,
+      jarsReturned: 0,
+      mode: adjustForm.direction === "credit" ? "Credit Adj" : "Debit Adj",
+      note: `[Authorized] ${reason}`,
+      date: nowStamp(),
+      isoDate: todayIso(),
+    };
+
+    setCustomers((prev) =>
+      prev.map((c) =>
+        c.id === selectedEntry.customer.id
+          ? { ...c, transactions: [newTx, ...(c.transactions || [])] }
+          : c
+      )
+    );
+    setAdjustForm({ direction: "credit", amount: "", reason: "", pin: "" });
+    setShowAdjustForm(false);
+    notify(`⚖️ ${selectedEntry.customer.name} ke khate mein traceable adjustment save hua.`);
+  }
+
+  function reverseAdjustmentTx(custId, tx) {
+    if (!tx || tx.type !== "adjustment" || tx.reversedBy) return;
+    if (!window.confirm(`Is adjustment (${money(tx.amount)}) ko reverse karne ke liye ek counter-entry banayein?`)) return;
+    const counterDirection = tx.adjustmentDirection === "credit" ? "debit" : "credit";
+    const counterId = `ADJ-REV-${Date.now()}`;
+    const counterTx = {
+      id: counterId,
+      type: "adjustment",
+      adjustmentDirection: counterDirection,
+      amount: Number(tx.amount || 0),
+      jarsGiven: 0,
+      jarsReturned: 0,
+      mode: "Reversal",
+      note: `Reversal of ${tx.id}: ${tx.note || ""}`,
+      reversesTxId: tx.id,
+      date: nowStamp(),
+      isoDate: todayIso(),
+    };
+
+    setCustomers((prev) =>
+      prev.map((c) => {
+        if (c.id !== custId) return c;
+        const updatedTxs = (c.transactions || []).map((item) =>
+          item.id === tx.id ? { ...item, reversedBy: counterId } : item
+        );
+        return { ...c, transactions: [counterTx, ...updatedTxs] };
+      })
+    );
+    notify(`↩️ Adjustment ${tx.id} safely reversed via counter-entry.`);
+  }
 
   function openNewManualModal(prefill = null) {
     setEditingCustomerId(null);
@@ -1040,11 +1199,51 @@ export default function KhataBook({
   }
 
   function removeCustomer(cust) {
-    if (!window.confirm(`${cust.name} ka poora Khata delete karein?`)) return;
+    if (!window.confirm(`${cust.name} ko Khata Book se hatakar Backup Archive mein save karein?`)) return;
+    const archivedEntry = {
+      ...cust,
+      deletedAt: nowStamp(),
+      deletedIso: todayIso(),
+      finalSummary: summarizeCustomer(cust),
+    };
+    setArchivedCustomers((prev) => [archivedEntry, ...(prev || [])]);
     const next = customers.filter((c) => c.id !== cust.id);
     setCustomers(next);
     if (selectedId === cust.id) setSelectedId(next[0]?.id || null);
-    notify(`🗑️ ${cust.name} khate se hataye gaye.`);
+    notify(`🗄️ ${cust.name} Khata se hata diye gaye aur Backup Archive mein save ho gaye.`);
+  }
+
+  function restoreArchivedCustomer(archivedItem) {
+    const { deletedAt: _da, deletedIso: _di, finalSummary: _fs, ...cleanCust } = archivedItem;
+    const exists = customers.some((c) => c.id === cleanCust.id);
+    const restored = exists ? { ...cleanCust, id: `KH-${Date.now()}` } : cleanCust;
+    setCustomers((prev) => [restored, ...prev]);
+    setArchivedCustomers((prev) => prev.filter((a) => a.id !== archivedItem.id || a.deletedIso !== archivedItem.deletedIso));
+    setSelectedId(restored.id);
+    notify(`✅ ${cleanCust.name} wapas active Khata Book mein restore ho gaye!`);
+  }
+
+  function purgeArchivedCustomer(archivedItem) {
+    if (!window.confirm(`${archivedItem.name} ko Backup Archive se bhi permanently delete karein?`)) return;
+    setArchivedCustomers((prev) => prev.filter((a) => !(a.id === archivedItem.id && a.deletedAt === archivedItem.deletedAt)));
+    notify(`🗑️ ${archivedItem.name} backup se permanently delete ho gaye.`);
+  }
+
+  function exportArchiveCsv() {
+    const rows = [
+      ["Deleted Date", "Customer ID", "Name", "Phone", "Address", "Total Bill (₹)", "Total Paid (₹)", "Final Due (₹)", "Pending Empty Jars"],
+      ...archivedCustomers.map((a) => {
+        const s = a.finalSummary || summarizeCustomer(a);
+        return [a.deletedIso || a.deletedAt || "-", a.id, a.name, a.phone, a.address, s.totalBill, s.totalPaid, s.due, s.pendingEmptyJars];
+      }),
+    ];
+    const csv = rows.map((r) => r.map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    link.download = `pure-aqua-deleted-backup-${todayIso()}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    notify("📥 Deleted Backup CSV download ho rahi hai!");
   }
 
   function importWebsiteOrders() {
@@ -1262,19 +1461,28 @@ export default function KhataBook({
           </button>
           <button
             type="button"
+            onClick={() => setShowArchiveModal(true)}
+            className="rounded-xl border border-white/25 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur transition hover:bg-white/20"
+          >
+            🗄️ Deleted Backup ({archivedCustomers.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setShowMyQrModal(true)}
             className="rounded-xl border border-cyan-300/40 bg-cyan-500/20 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur transition hover:bg-cyan-500/35"
           >
             📷 My QR Scanner
           </button>
-          <button
-            type="button"
-            onClick={resetSampleData}
-            className="rounded-xl border border-white/20 bg-transparent px-3 py-2.5 text-xs font-semibold text-cyan-100 transition hover:bg-white/10"
-            title="Test karne ke liye Demo Customers reload karein"
-          >
-            🧪 Demo Reset
-          </button>
+          {showDemoReset && (
+            <button
+              type="button"
+              onClick={resetSampleData}
+              className="rounded-xl border border-white/20 bg-transparent px-3 py-2.5 text-xs font-semibold text-cyan-100 transition hover:bg-white/10"
+              title="Test karne ke liye Demo Customers reload karein"
+            >
+              🧪 Demo Reset
+            </button>
+          )}
         </div>
       </div>
 
@@ -1307,6 +1515,77 @@ export default function KhataBook({
         </article>
       </div>
 
+      {/* Intelligence Mode Switcher (Keeps familiar Ledger as default) */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-sky-200/80 bg-white p-1.5 shadow-xs">
+        {[
+          { key: "ledger", label: "📒 Ledger & Passbook" },
+          { key: "summary", label: "📊 Summary & Comparison" },
+          { key: "followup", label: "🔔 Smart Follow-up", badge: followUpCount },
+          { key: "health", label: "🩺 Data Health", badge: healthIssueCount },
+          { key: "assistant", label: "🤖 AI Khata Assistant" },
+        ].map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setKhataView(item.key)}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+              khataView === item.key
+                ? "bg-sky-950 text-white shadow-xs"
+                : "text-slate-600 hover:bg-sky-50 hover:text-sky-950"
+            }`}
+          >
+            <span>{item.label}</span>
+            {typeof item.badge === "number" && item.badge > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
+                  khataView === item.key ? "bg-white/20 text-white" : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {item.badge}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {khataView === "summary" && <SummaryComparisonPanel customers={customers} />}
+
+      {khataView === "followup" && (
+        <SmartFollowUpPanel
+          customers={customers}
+          siteSettings={siteSettings}
+          onSelectCustomer={(id) => {
+            setSelectedId(id);
+            setKhataView("ledger");
+          }}
+        />
+      )}
+
+      {khataView === "health" && (
+        <DataHealthPanel
+          customers={customers}
+          orders={orders}
+          firebaseStatus={firebaseStatus}
+          onSelectCustomer={(id) => {
+            setSelectedId(id);
+            setKhataView("ledger");
+          }}
+        />
+      )}
+
+      {khataView === "assistant" && (
+        <AiAssistantPanel
+          customers={customers}
+          orders={orders}
+          onSelectCustomer={(id) => {
+            setSelectedId(id);
+            setKhataView("ledger");
+          }}
+        />
+      )}
+
+      {khataView === "ledger" && (
+        <>
       {/* Daily / Aaj Ka Hisaab (Roznamcha) */}
       <section className="rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 via-white to-sky-50 p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1686,6 +1965,43 @@ export default function KhataBook({
                 </div>
               </div>
 
+              {/* Customer Intelligence Strip */}
+              {selectedIntel && (
+                <div className="rounded-xl border border-sky-100 bg-sky-50/50 p-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-extrabold text-sky-950">🧠 Customer Intelligence</span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                        selectedIntel.riskLevel === "high"
+                          ? "bg-rose-100 text-rose-800"
+                          : selectedIntel.riskLevel === "medium"
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-emerald-100 text-emerald-800"
+                      }`}
+                    >
+                      {selectedIntel.riskLabel}
+                    </span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-slate-400">Last Payment</span>
+                      <strong className="font-bold text-slate-800">{selectedIntel.lastPaymentDisplay}</strong>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-slate-400">Payment History</span>
+                      <strong className="font-bold text-slate-800">
+                        {selectedIntel.paymentCount}x (UPI {money(selectedIntel.upiPayments)} / Cash {money(selectedIntel.cashPayments)})
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-slate-400">Delay Trend</span>
+                      <strong className="font-bold text-slate-800">{selectedIntel.delayTrend}</strong>
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-slate-600">{selectedIntel.riskReason}</p>
+                </div>
+              )}
+
               {/* 1-Tap WhatsApp Statement + QR Photo Share CTAs */}
               <div className="grid gap-2 sm:grid-cols-2">
                 <a
@@ -1777,39 +2093,158 @@ export default function KhataBook({
 
               {/* Passbook Transaction Timeline */}
               <div>
-                <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                  Passbook Entries ({(selectedEntry.customer.transactions || []).length})
-                </h4>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                    Passbook Timeline ({filteredPassbookTxs.length})
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAdjustForm((v) => !v);
+                      setAdjustError("");
+                    }}
+                    className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-extrabold text-sky-900 hover:bg-sky-100"
+                  >
+                    ⚖️ {showAdjustForm ? "Close Adjust" : "Balance Adjustment"}
+                  </button>
+                </div>
+
+                {showAdjustForm && (
+                  <form onSubmit={handleAuthorizedAdjustment} className="mb-3 space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-xs">
+                    <p className="font-extrabold text-amber-950">
+                      Authorized Balance Adjustment (Traceable &amp; Reversible)
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <select
+                        value={adjustForm.direction}
+                        onChange={(e) => setAdjustForm((p) => ({ ...p, direction: e.target.value }))}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-bold outline-none"
+                      >
+                        <option value="credit">Credit (− Reduce Due)</option>
+                        <option value="debit">Debit (+ Add Due)</option>
+                      </select>
+                      <input
+                        type="number"
+                        min="1"
+                        value={adjustForm.amount}
+                        onChange={(e) => setAdjustForm((p) => ({ ...p, amount: e.target.value }))}
+                        placeholder="Amount ₹"
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-bold outline-none"
+                        required
+                      />
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={8}
+                        value={adjustForm.pin}
+                        onChange={(e) => setAdjustForm((p) => ({ ...p, pin: e.target.value }))}
+                        placeholder="Admin PIN"
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-bold outline-none"
+                        required
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={adjustForm.reason}
+                        onChange={(e) => setAdjustForm((p) => ({ ...p, reason: e.target.value }))}
+                        placeholder="Mandatory reason (e.g. Discount / Damaged jar / Correction)"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 outline-none"
+                        required
+                      />
+                      <button
+                        type="submit"
+                        className="shrink-0 rounded-lg bg-sky-950 px-3 py-1.5 font-extrabold text-white hover:bg-sky-900"
+                      >
+                        Apply
+                      </button>
+                    </div>
+                    {adjustError && <p className="font-bold text-rose-700">{adjustError}</p>}
+                  </form>
+                )}
+
+                <div className="mb-2 flex flex-wrap gap-1">
+                  {[
+                    ["all", "All"],
+                    ["bill", "Bills"],
+                    ["payment", "Payments"],
+                    ["jars", "Jars"],
+                    ["adjustment", "Adjustments"],
+                  ].map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setTxFilter(k)}
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                        txFilter === k ? "bg-sky-950 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="max-h-[240px] divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-100">
-                  {(selectedEntry.customer.transactions || []).map((tx) => (
+                  {filteredPassbookTxs.map((tx) => {
+                    const isCreditAdj = tx.type === "adjustment" && tx.adjustmentDirection === "credit";
+                    const isDebitAdj = tx.type === "adjustment" && tx.adjustmentDirection !== "credit";
+                    return (
                     <div key={tx.id} className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs">
                       <div className="min-w-0">
                         <p className="font-bold text-slate-800">
-                          {tx.type === "payment" ? "💚 Jama" : tx.type === "bill" ? "🧾 Bill / Udhaar" : "♻️ Khali Jar"}{" "}
+                          {tx.type === "payment"
+                            ? "💚 Jama"
+                            : tx.type === "bill"
+                            ? "🧾 Bill / Udhaar"
+                            : tx.type === "adjustment"
+                            ? "⚖️ Adjustment"
+                            : "♻️ Khali Jar"}{" "}
                           <span className="font-normal text-slate-500">• {tx.note}</span>
                         </p>
                         <p className="text-[11px] text-slate-400">
                           {tx.date} • {tx.mode}
                           {tx.jarsGiven > 0 ? ` • +${tx.jarsGiven} Jars` : ""}
                           {tx.jarsReturned > 0 ? ` • ♻️ ${tx.jarsReturned} Returned` : ""}
+                          {tx.reversedBy ? ` • Reversed (${tx.reversedBy})` : ""}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <strong className={tx.type === "payment" ? "text-emerald-700" : tx.type === "bill" ? "text-rose-600" : "text-sky-700"}>
-                          {tx.type === "payment" ? "−" : tx.type === "bill" ? "+" : ""}
+                        <strong
+                          className={
+                            tx.type === "payment" || isCreditAdj
+                              ? "text-emerald-700"
+                              : tx.type === "bill" || isDebitAdj
+                              ? "text-rose-600"
+                              : "text-sky-700"
+                          }
+                        >
+                          {tx.type === "payment" || isCreditAdj ? "−" : tx.type === "bill" || isDebitAdj ? "+" : ""}
                           {tx.amount > 0 ? money(tx.amount) : `${tx.jarsReturned} Jar`}
                         </strong>
-                        <button
-                          type="button"
-                          onClick={() => removeTransaction(selectedEntry.customer.id, tx.id)}
-                          title="Entry hatayein"
-                          className="text-slate-300 hover:text-rose-600"
-                        >
-                          ✕
-                        </button>
+                        {tx.type === "adjustment" && !tx.reversedBy && !tx.reversesTxId && (
+                          <button
+                            type="button"
+                            onClick={() => reverseAdjustmentTx(selectedEntry.customer.id, tx)}
+                            title="Reverse adjustment via counter-entry"
+                            className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 hover:bg-amber-100"
+                          >
+                            ↩️ Reverse
+                          </button>
+                        )}
+                        {tx.type !== "adjustment" && (
+                          <button
+                            type="button"
+                            onClick={() => removeTransaction(selectedEntry.customer.id, tx.id)}
+                            title="Entry hatayein"
+                            className="text-slate-300 hover:text-rose-600"
+                          >
+                            ✕
+                          </button>
+                        )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -1818,6 +2253,8 @@ export default function KhataBook({
           )}
         </section>
       </div>
+        </>
+      )}
 
       {/* Manual Customer / Full Hisaab Modal */}
       {showAddModal && (
@@ -2058,6 +2495,90 @@ export default function KhataBook({
               >
                 💬 WhatsApp Chat Kholein (Bill + QR Link)
               </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Deleted Customers Backup Archive Modal */}
+      {showArchiveModal && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-gradient-to-r from-sky-950 to-slate-800 px-5 py-4 text-white">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-200">Safe Customer Archive</p>
+                <h3 className="text-lg font-black">🗄️ Deleted Customers Backup ({archivedCustomers.length})</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowArchiveModal(false)}
+                className="grid size-8 place-items-center rounded-lg bg-white/15 text-sm font-bold hover:bg-white/25"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-slate-600">
+                  Khata Book se delete kiye gaye customers yahan safely backup mein rehte hain. Aap jab chahein restore ya CSV download kar sakte hain.
+                </p>
+                {archivedCustomers.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={exportArchiveCsv}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100"
+                  >
+                    📥 Download Backup CSV
+                  </button>
+                )}
+              </div>
+
+              {archivedCustomers.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 py-10 text-center text-xs font-semibold text-slate-500">
+                  Abhi koi deleted customer backup mein nahi hai.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
+                  {archivedCustomers.map((item, idx) => {
+                    const s = item.finalSummary || summarizeCustomer(item);
+                    return (
+                      <div key={`${item.id}-${idx}`} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <strong className="text-sm font-black text-slate-900">{item.name}</strong>
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+                              Deleted: {item.deletedAt || item.deletedIso || "-"}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500">
+                            +91 {item.phone} • {item.address}
+                          </p>
+                          <p className="mt-1 text-xs font-semibold text-slate-700">
+                            Final Bill: {money(s.totalBill)} • Jama: {money(s.totalPaid)} • Due: {money(s.due)} • Jars Out: {s.pendingEmptyJars}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => restoreArchivedCustomer(item)}
+                            className="rounded-lg bg-sky-950 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-900"
+                          >
+                            ↩️ Restore
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => purgeArchivedCustomer(item)}
+                            className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                          >
+                            🗑️
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>

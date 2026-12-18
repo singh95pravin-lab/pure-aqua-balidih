@@ -5,7 +5,6 @@ export const DEFAULT_SITE_SETTINGS = {
   ownerName: "Jeeshan Ali",
   phone: "9798093596",
   upiId: "Q607690620@ybl",
-  adminPin: "2026",
 
   // Hero Offer Banner (Admin can toggle & write any festival/promo offer)
   offerEnabled: false,
@@ -50,7 +49,7 @@ export function loadSiteSettings() {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_SITE_SETTINGS };
     const parsed = JSON.parse(raw);
-    return {
+    const merged = {
       ...DEFAULT_SITE_SETTINGS,
       ...parsed,
       deliveryAreas:
@@ -58,6 +57,8 @@ export function loadSiteSettings() {
           ? parsed.deliveryAreas
           : [...DEFAULT_SITE_SETTINGS.deliveryAreas],
     };
+    delete merged.adminPin;
+    return merged;
   } catch {
     return { ...DEFAULT_SITE_SETTINGS };
   }
@@ -72,8 +73,8 @@ export function saveSiteSettings(nextSettings) {
     bulkDiscountPercent: Math.min(80, Math.max(0, Number(nextSettings?.bulkDiscountPercent ?? 10))),
     bulkDiscountMinJars: Math.max(10, Number(nextSettings?.bulkDiscountMinJars) || 100),
     phone: String(nextSettings?.phone || "9798093596").replace(/\D/g, "").slice(-10) || "9798093596",
-    adminPin: String(nextSettings?.adminPin || "2026").trim() || "2026",
   };
+  delete clean.adminPin;
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(clean));

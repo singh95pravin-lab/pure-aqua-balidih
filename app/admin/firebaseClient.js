@@ -1,52 +1,29 @@
 "use client";
 
-export const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyBzz97oGxIOQAb3wKWUnqgEoTYVfQjr-sc",
-  authDomain: "pure-aqua-balidih.firebaseapp.com",
-  projectId: "pure-aqua-balidih",
-  storageBucket: "pure-aqua-balidih.firebasestorage.app",
-  messagingSenderId: "234696357366",
-  appId: "1:234696357366:web:db5780c5f0b832ec8e83d7",
-};
-
-const DOC_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/settings/liveStatus`;
-
-function safeJsonParse(raw, fallback = null) {
-  if (!raw || typeof raw !== "string") return fallback;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return fallback;
-  }
-}
+// All admin Firebase reads & writes are proxied through the authenticated server API (/api/admin/data)
+// so no database credentials or direct Firestore endpoints are exposed in admin client code.
 
 export async function fetchFirebaseAdminSnapshot() {
   try {
-    const res = await fetch(`${DOC_URL}?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`, {
+    const res = await fetch("/api/admin/data", {
       method: "GET",
+      credentials: "same-origin",
       cache: "no-store",
     });
 
-    if (res.status === 404) {
-      return { ok: true, empty: true, khataCustomers: null, dailyDispatches: null, siteSettings: null };
-    }
     if (!res.ok) {
       return { ok: false, error: `HTTP ${res.status}` };
     }
 
-    const doc = await res.json();
-    const fields = doc?.fields || {};
-    const khataCustomers = safeJsonParse(fields.khataCustomersJson?.stringValue, null);
-    const dailyDispatches = safeJsonParse(fields.dailyDispatchesJson?.stringValue, null);
-    const siteSettings = safeJsonParse(fields.siteSettingsJson?.stringValue, null);
-
+    const data = await res.json();
     return {
-      ok: true,
-      empty: false,
-      khataCustomers: Array.isArray(khataCustomers) ? khataCustomers : null,
-      dailyDispatches: Array.isArray(dailyDispatches) ? dailyDispatches : null,
-      siteSettings: siteSettings && typeof siteSettings === "object" ? siteSettings : null,
-      updatedAt: fields.adminUpdatedAt?.stringValue || "",
+      ok: Boolean(data?.ok),
+      empty: Boolean(data?.empty),
+      khataCustomers: Array.isArray(data?.khataCustomers) ? data.khataCustomers : null,
+      archivedCustomers: Array.isArray(data?.archivedCustomers) ? data.archivedCustomers : null,
+      dailyDispatches: Array.isArray(data?.dailyDispatches) ? data.dailyDispatches : null,
+      siteSettings: data?.siteSettings && typeof data.siteSettings === "object" ? data.siteSettings : null,
+      updatedAt: data?.updatedAt || "",
     };
   } catch (err) {
     return { ok: false, error: err?.message || "Network error" };
@@ -55,27 +32,18 @@ export async function fetchFirebaseAdminSnapshot() {
 
 export async function saveFirebaseAdminField(fieldName, value) {
   try {
-    const serialized = typeof value === "string" ? value : JSON.stringify(value);
-    const nowIso = new Date().toISOString();
-    const url =
-      `${DOC_URL}?updateMask.fieldPaths=${encodeURIComponent(fieldName)}` +
-      `&updateMask.fieldPaths=adminUpdatedAt&key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`;
-
-    const res = await fetch(url, {
+    const res = await fetch("/api/admin/data", {
       method: "PATCH",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fields: {
-          [fieldName]: { stringValue: serialized },
-          adminUpdatedAt: { stringValue: nowIso },
-        },
-      }),
+      body: JSON.stringify({ fieldName, value }),
     });
 
     if (!res.ok) {
       return { ok: false, error: `HTTP ${res.status}` };
     }
-    return { ok: true, updatedAt: nowIso };
+    const data = await res.json();
+    return { ok: Boolean(data?.ok), updatedAt: data?.updatedAt || "" };
   } catch (err) {
     return { ok: false, error: err?.message || "Network error" };
   }

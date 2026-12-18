@@ -15,12 +15,12 @@ import {
 
 export async function GET(request) {
   const session = verifyAdminRequest(request);
-  const sec = await getSecurityConfigFromFirestore();
-  const pinConfigured = Boolean(
-    (sec && sec.ownerPinHash && sec.ownerPinSalt) ||
-      String(process.env.ADMIN_PIN_HASH || "").trim() ||
-      String(process.env.ADMIN_PIN || "").trim()
+  const envConfigured = Boolean(
+    String(process.env.ADMIN_PIN_HASH || "").trim() || String(process.env.ADMIN_PIN || "").trim()
   );
+  const sec = envConfigured ? null : await getSecurityConfigFromFirestore();
+  const pinConfigured =
+    envConfigured || Boolean(sec && sec.ownerPinHash && sec.ownerPinSalt);
 
   if (!session.valid) {
     return Response.json({ ok: true, authenticated: false, pinConfigured });

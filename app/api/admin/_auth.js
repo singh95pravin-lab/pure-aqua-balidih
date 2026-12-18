@@ -13,7 +13,7 @@ const MAX_FAILS = 5;
 const LOCK_WINDOW_MS = 15 * 60 * 1000;
 
 let securityConfigCache = { ts: 0, value: null };
-const SECURITY_CACHE_TTL_MS = 10_000;
+const SECURITY_CACHE_TTL_MS = 60_000;
 
 function getSessionSecret() {
   return String(process.env.ADMIN_SESSION_SECRET || "").trim() || EPHEMERAL_SECRET;
@@ -58,7 +58,11 @@ export async function getSecurityConfigFromFirestore() {
   const adminInit = getAdminFirestore();
   if (!adminInit.ok) return null;
   try {
-    const doc = await adminInit.db.collection("config").doc("security").get();
+    const doc = await Promise.race([
+      adminInit.db.collection("config").doc("security").get(),
+      new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]);
+    if (!doc) return securityConfigCache.value || null;
     const data = doc.exists ? doc.data() : null;
     securityConfigCache = { ts: now, value: data || {} };
     return securityConfigCache.value;

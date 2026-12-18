@@ -620,73 +620,6 @@
     }
   }
 
-  function initSkipTodayModal() {
-    const modal = document.getElementById('skipTodayModal');
-    const backdrop = document.getElementById('skipTodayBackdrop');
-    const closeBtn = document.getElementById('closeSkipTodayBtn');
-    const openBtn = document.getElementById('openSkipModalBtn');
-    const form = document.getElementById('skipTodayForm');
-    const phoneInput = document.getElementById('skipPhoneInput');
-    const reasonInput = document.getElementById('skipReasonInput');
-    const submitBtn = document.getElementById('skipSubmitBtn');
-    const feedback = document.getElementById('skipFeedback');
-    if (!modal || !backdrop) return;
-
-    const toggle = (open) => {
-      modal.hidden = !open;
-      backdrop.hidden = !open;
-      document.body.style.overflow = open ? 'hidden' : '';
-      if (open && feedback) feedback.hidden = true;
-      if (open && phoneInput) setTimeout(() => phoneInput.focus(), 60);
-    };
-    if (openBtn) openBtn.addEventListener('click', () => toggle(true));
-    if (closeBtn) closeBtn.addEventListener('click', () => toggle(false));
-    backdrop.addEventListener('click', () => toggle(false));
-
-    document.querySelectorAll('.skip-reason-pill').forEach((pill) => {
-      pill.addEventListener('click', () => {
-        document.querySelectorAll('.skip-reason-pill').forEach((p) => p.classList.remove('active'));
-        pill.classList.add('active');
-        if (reasonInput) reasonInput.value = pill.getAttribute('data-reason') || '';
-      });
-    });
-
-    if (form) {
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const digits = String(phoneInput ? phoneInput.value : '').replace(/\D/g, '').slice(-10);
-        if (!/^[6-9]\d{9}$/.test(digits)) {
-          showFeedback(feedback, 'Valid 10-digit mobile number daalein.', true);
-          return;
-        }
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = 'Saving...';
-        }
-        try {
-          const res = await fetch('/api/orders/skip-today', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phone: digits, reason: reasonInput ? reasonInput.value.trim() : 'Ghar band hai' })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (res.ok && data?.ok) {
-            showFeedback(feedback, `⏸️ Aaj (${data.date}) ke liye aapka jar skip kar diya gaya hai. Driver ko update mil gaya!`);
-          } else {
-            showFeedback(feedback, data?.error || 'Skip save nahi ho paya.', true);
-          }
-        } catch (_) {
-          showFeedback(feedback, 'Network error — dobara try karein.', true);
-        } finally {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = '⏸️ Aaj Skip Karein';
-          }
-        }
-      });
-    }
-  }
-
   async function initQrAndReferralFromUrl() {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -778,7 +711,6 @@
     initLanguageToggle();
     initPwaSupport();
     initOrderTracker();
-    initSkipTodayModal();
     initQrAndReferralFromUrl();
     initPlayableWaterDrop();
     initHeroWaveTitle();
@@ -906,9 +838,6 @@
     currentLiveState = safeState;
 
     const istNow = getAutoIstStatus();
-    if (istCurrentPreviewText) {
-      istCurrentPreviewText.textContent = `Abhi IST ke hisaab se: ${istNow.text}`;
-    }
 
     const displayText =
       safeState.mode === 'manual' && safeState.message ? safeState.message : istNow.text;
@@ -926,13 +855,6 @@
     }
     if (labModalTdsCell) {
       labModalTdsCell.innerHTML = `<strong>${safeState.tds} ppm</strong>`;
-    }
-    if (liveModeBadge) {
-      liveModeBadge.textContent =
-        safeState.mode === 'manual'
-          ? '🟢 Manual Live Status Active (Saved on this device)'
-          : '🟢 Auto IST Schedule Active';
-      liveModeBadge.classList.add('is-connected');
     }
   }
 
@@ -992,7 +914,6 @@
     }
 
     applyLiveStatus(saved || { mode: 'auto', message: '', tds: DEFAULT_TDS });
-    syncLiveControlEditor();
 
     // Refresh Auto IST message every minute
     setInterval(() => {

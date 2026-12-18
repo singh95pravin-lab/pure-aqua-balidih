@@ -374,45 +374,6 @@ export default function SiteModals() {
             <div id="trackResultBox" style={{ marginTop: "14px" }}></div>
           </div>
         </div>
-
-        {/* 1-Tap Skip Today Modal */}
-        <div className="modal-backdrop" id="skipTodayBackdrop" hidden={true}></div>
-        <div className="modal-dialog modal-parents-plan" id="skipTodayModal" role="dialog" aria-modal="true" aria-labelledby="skipTodayTitle" hidden={true}>
-          <div className="slip-receipt-head">
-            <div>
-              <span className="slip-eyebrow">PURE AQUA BALIDIH • DAILY / PARENTS PLAN</span>
-              <h3 id="skipTodayTitle">⏸️ Aaj Paani Nahi Chahiye (Skip Today)</h3>
-            </div>
-            <button type="button" className="drawer-close" id="closeSkipTodayBtn" aria-label="Band karein">✕</button>
-          </div>
-          <div className="modal-body" style={{ padding: "16px 18px 20px" }}>
-            <form id="skipTodayForm" className="clean-form" noValidate={true}>
-              <div className="form-group">
-                <label htmlFor="skipPhoneInput">Registered 10-Digit Mobile Number *</label>
-                <input type="tel" id="skipPhoneInput" placeholder="10-digit mobile number" maxLength={14} required={true} />
-              </div>
-              <div style={{ marginTop: "10px" }}>
-                <span className="field-label">Wajah Chunein (Optional):</span>
-                <div className="pill-group" style={{ marginTop: "6px" }}>
-                  <button type="button" className="choice-pill skip-reason-pill active" data-reason="Ghar band hai">🏠 Ghar band hai</button>
-                  <button type="button" className="choice-pill skip-reason-pill" data-reason="Paani bacha hai">💧 Paani bacha hai</button>
-                  <button type="button" className="choice-pill skip-reason-pill" data-reason="Bahar gaye hain">🧳 Bahar gaye hain</button>
-                </div>
-              </div>
-              <div className="form-group" style={{ marginTop: "10px" }}>
-                <label htmlFor="skipReasonInput">Custom Note (Optional)</label>
-                <input type="text" id="skipReasonInput" defaultValue="Ghar band hai" placeholder="Jaise: Kal subah bhejna" maxLength={100} />
-              </div>
-              <div className="form-feedback" id="skipFeedback" role="status" aria-live="polite" hidden={true}></div>
-              <button type="submit" className="btn btn-primary btn-block" id="skipSubmitBtn" style={{ marginTop: "12px" }}>
-                ⏸️ Aaj Skip Karein
-              </button>
-            </form>
-          </div>
-        </div>
-      
-        
-      
     </>
   );
 }

@@ -48,9 +48,6 @@ export default function OrderSection() {
                   <button type="button" className="choice-pill" id="bookingTrackOrderBtn" style={{ fontSize: "0.8rem", padding: "6px 12px" }}>
                     🚚 Apna Order Track Karein
                   </button>
-                  <button type="button" className="choice-pill" id="openSkipModalBtn" style={{ fontSize: "0.8rem", padding: "6px 12px" }}>
-                    ⏸️ Aaj Jar Nahi Chahiye? Skip Karein
-                  </button>
                 </div>
       
                 <form id="orderForm" className="clean-form" noValidate={true}>

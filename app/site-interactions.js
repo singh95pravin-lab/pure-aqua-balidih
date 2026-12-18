@@ -617,7 +617,7 @@ import {
       toggleBtn.setAttribute('aria-pressed', isHi ? 'true' : 'false');
     }
     try {
-      applySiteConfigToDOM();
+      applySiteSettingsToDom();
       applyLiveStatus(currentLiveState);
       updateOrderPricing();
       refreshBulkCalculatorFn();
@@ -694,37 +694,6 @@ import {
     const submitBtn = document.getElementById('trackSubmitBtn');
     const resultBox = document.getElementById('trackResultBox');
     if (!modal || !backdrop) return;
-
-    if (confirmWaBtn) {
-      confirmWaBtn.addEventListener('click', () => {
-        const spoken = transcriptInput ? transcriptInput.value : '';
-        const details = extractVoiceOrderDetails(spoken);
-        const last = loadLastOrder();
-        const phone = (custPhoneInput && custPhoneInput.value.trim()) || (last && last.phone) || '';
-        const name = (custNameInput && custNameInput.value.trim()) || (last && last.name) || 'Voice Customer';
-        const cfg = getSiteConfig();
-        if (phone.replace(/\D/g, '').length >= 10) {
-          const voiceOrder = {
-            id: `PA-${Date.now().toString().slice(-4)}`,
-            customerName: name,
-            phone,
-            address: details.area || (last && last.area) || 'Balidih',
-            jars: details.qty || 1,
-            amount: (details.qty || 1) * cfg.homeDeliveryRate,
-            mode: 'delivery',
-            modeLabel: 'Voice Order',
-            paymentMethod: 'Cash on Delivery',
-            orderSource: 'voice',
-            referralCode: activeReferralCode || undefined,
-          };
-          sendOrderSilentlyInBackground({
-            order: voiceOrder,
-            referralCode: activeReferralCode || undefined,
-          });
-          notifyOwnerBackend('order', voiceOrder);
-        }
-      });
-    }
 
     const toggle = (open) => {
       modal.hidden = !open;
@@ -2968,6 +2937,37 @@ import {
       if (confirmWaBtn) {
         confirmWaBtn.href = buildVoiceWaHref(currentText);
       }
+    }
+
+    if (confirmWaBtn) {
+      confirmWaBtn.addEventListener('click', () => {
+        const spoken = transcriptInput ? transcriptInput.value : '';
+        const details = extractVoiceOrderDetails(spoken);
+        const last = loadLastOrder();
+        const phone = (custPhoneInput && custPhoneInput.value.trim()) || (last && last.phone) || '';
+        const name = (custNameInput && custNameInput.value.trim()) || (last && last.name) || 'Voice Customer';
+        const cfg = getSiteConfig();
+        if (phone.replace(/\D/g, '').length >= 10) {
+          const voiceOrder = {
+            id: `PA-${Date.now().toString().slice(-4)}`,
+            customerName: name,
+            phone,
+            address: details.area || (last && last.area) || 'Balidih',
+            jars: details.qty || 1,
+            amount: (details.qty || 1) * cfg.homeDeliveryRate,
+            mode: 'delivery',
+            modeLabel: 'Voice Order',
+            paymentMethod: 'Cash on Delivery',
+            orderSource: 'voice',
+            referralCode: activeReferralCode || undefined,
+          };
+          sendOrderSilentlyInBackground({
+            order: voiceOrder,
+            referralCode: activeReferralCode || undefined,
+          });
+          notifyOwnerBackend('order', voiceOrder);
+        }
+      });
     }
 
     function setVoiceView(viewName) {

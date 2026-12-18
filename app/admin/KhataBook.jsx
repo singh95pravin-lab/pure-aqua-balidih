@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-const KHATA_KEY = "pure_aqua_khata_v2";
+export const KHATA_KEY = "pure_aqua_khata_v2";
 const OWNER_UPI_ID = "Q607690620@ybl";
 const OWNER_PHONE = "+91 9798093596";
 
@@ -87,7 +87,7 @@ function cleanPhone10(raw) {
   return digits;
 }
 
-function createSampleCustomers() {
+export function createSampleCustomers() {
   const today = todayIso();
   const pastDue = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
   const nextDue = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
@@ -223,23 +223,38 @@ function createSampleCustomers() {
   ];
 }
 
-function summarizeCustomer(customer) {
+export function summarizeCustomer(customer) {
   const txs = Array.isArray(customer.transactions) ? customer.transactions : [];
+  const currentMonthPrefix = todayIso().slice(0, 7);
   let totalBill = 0;
   let totalPaid = 0;
-  let jarsGiven = 0;
-  let jarsReturned = 0;
+  let totalJarsDelivered = 0;
+  let emptyJarsReturned = 0;
+  let jarsThisMonth = 0;
 
   txs.forEach((tx) => {
     const amt = Number(tx.amount || 0);
     if (tx.type === "bill") totalBill += amt;
     else if (tx.type === "payment") totalPaid += amt;
-    jarsGiven += Number(tx.jarsGiven || 0);
-    jarsReturned += Number(tx.jarsReturned || 0);
+    const given = Number(tx.jarsGiven || 0);
+    const returned = Number(tx.jarsReturned || 0);
+    totalJarsDelivered += given;
+    emptyJarsReturned += returned;
+    const txIso = resolveTxIsoDate(tx);
+    if (given > 0 && (!txIso || txIso.startsWith(currentMonthPrefix))) {
+      jarsThisMonth += given;
+    }
   });
 
+  // Fallback for legacy imported records with initial jar offset but no jar tx
+  if (totalJarsDelivered === 0 && emptyJarsReturned === 0 && Number(customer.jarsWithCustomer || 0) > 0) {
+    totalJarsDelivered = Number(customer.jarsWithCustomer);
+  }
+
+  emptyJarsReturned = Math.max(0, emptyJarsReturned);
   const due = totalBill - totalPaid;
-  const jarBalance = Math.max(0, Number(customer.jarsWithCustomer ?? jarsGiven - jarsReturned));
+  const pendingEmptyJars = Math.max(0, totalJarsDelivered - emptyJarsReturned);
+  const jarBalance = pendingEmptyJars;
   const today = todayIso();
   const isOverdue = due > 0 && Boolean(customer.dueDate) && customer.dueDate <= today;
   const lastTx = txs[0] || txs[txs.length - 1] || null;
@@ -248,10 +263,82 @@ function summarizeCustomer(customer) {
     totalBill,
     totalPaid,
     due,
+    totalJarsDelivered,
+    emptyJarsReturned,
+    pendingEmptyJars,
+    jarsThisMonth,
     jarBalance,
     isOverdue,
     lastTx,
   };
+}
+
+function parseIsoDayMs(iso) {
+  const parts = String(iso || "").split("-");
+  if (parts.length !== 3) return NaN;
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).getTime();
+}
+
+function addDaysIso(iso, days) {
+  const ms = parseIsoDayMs(iso);
+  if (Number.isNaN(ms)) return "";
+  const d = new Date(ms + days * 86400000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function computeRepeatAlert(customer, orders = []) {
+  const custPhone = cleanPhone10(customer.phone);
+  const dateSet = new Set();
+
+  (customer.transactions || []).forEach((tx) => {
+    if (tx.type === "bill" || Number(tx.jarsGiven || 0) > 0) {
+      const iso = resolveTxIsoDate(tx);
+      if (iso) dateSet.add(iso);
+    }
+  });
+
+  (orders || []).forEach((ord) => {
+    const ordPhone = cleanPhone10(ord.phone);
+    if (custPhone && ordPhone === custPhone) {
+      const iso = resolveTxIsoDate({ isoDate: ord.isoDate, date: ord.createdAt });
+      if (iso) dateSet.add(iso);
+    }
+  });
+
+  const sortedDates = Array.from(dateSet).sort((a, b) => a.localeCompare(b));
+  if (sortedDates.length === 0) return null;
+
+  let avgDays = 3;
+  if (sortedDates.length >= 2) {
+    const gaps = [];
+    for (let i = 1; i < sortedDates.length; i += 1) {
+      const diff = Math.round((parseIsoDayMs(sortedDates[i]) - parseIsoDayMs(sortedDates[i - 1])) / 86400000);
+      if (diff >= 1) gaps.push(diff);
+    }
+    if (gaps.length > 0) {
+      avgDays = Math.max(1, Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length));
+    }
+  }
+
+  const lastOrderIso = sortedDates[sortedDates.length - 1];
+  const nextExpectedIso = addDaysIso(lastOrderIso, avgDays);
+  const today = todayIso();
+  const daysUntilDue = Math.round((parseIsoDayMs(nextExpectedIso) - parseIsoDayMs(today)) / 86400000);
+
+  return {
+    avgDays,
+    lastOrderIso,
+    nextExpectedIso,
+    daysUntilDue,
+    isDueOrOverdue: daysUntilDue <= 0,
+    orderCount: sortedDates.length,
+  };
+}
+
+export function buildRepeatNudgeWhatsappUrl(customer) {
+  const name = customer.name || "Customer";
+  const msg = `Namaste ${name} ji, kya aaj Pure Aqua ka paani jar bhejna hai? Reply karein, turant pahunch jayega.`;
+  return `https://wa.me/91${cleanPhone10(customer.phone)}?text=${encodeURIComponent(msg)}`;
 }
 
 function buildPayLinks(customer, summary, siteSettings = {}) {
@@ -276,7 +363,8 @@ function buildPayLinks(customer, summary, siteSettings = {}) {
   return { payPageUrl, qrPhotoUrl, upiDeepLink };
 }
 
-function buildWhatsappMessage(customer, summary, siteSettings = {}) {
+export function buildWhatsappMessage(customer, summary, siteSettings = {}) {
+  const brandTitle = siteSettings.brandTitle || "Pure Aqua";
   const ownerUpi = siteSettings.upiId || OWNER_UPI_ID;
   const ownerName = siteSettings.ownerName || "Jeeshan Ali";
   const phoneDigits = String(siteSettings.phone || "9798093596").replace(/\D/g, "").slice(-10) || "9798093596";
@@ -285,20 +373,20 @@ function buildWhatsappMessage(customer, summary, siteSettings = {}) {
   const { payPageUrl, qrPhotoUrl, upiDeepLink } = buildPayLinks(customer, summary, siteSettings);
   const statusLine =
     summary.due > 0
-      ? `*Abhi Baaki (Due): ₹${summary.due.toLocaleString("en-IN")}*`
+      ? `*Pending Balance (Udhaar): ₹${summary.due.toLocaleString("en-IN")}*`
       : summary.due < 0
       ? `*Advance Jama: ₹${Math.abs(summary.due).toLocaleString("en-IN")}*`
-      : `*Hisaab Clear ✓ (₹0 Baaki)*`;
+      : `*Pending Balance: ₹0 (Hisaab Clear ✓)*`;
 
   const lines = [
-    `*Pure Aqua Balidih — Digital Khata Slip* 💧`,
+    `*${brandTitle} Balidih — Monthly Bill & Udhaar Reminder* 💧`,
     `Namaste *${customer.name}* ji!`,
     customer.address ? `Pata: ${customer.address}` : "",
     ``,
-    `• Kul Bill (Total): ₹${summary.totalBill.toLocaleString("en-IN")}`,
-    `• Jama Hua (Paid): ₹${summary.totalPaid.toLocaleString("en-IN")}`,
+    `• Is Mahine Kul Jars (This Month): *${summary.jarsThisMonth} Jars*`,
+    `• Kul Bill: ₹${summary.totalBill.toLocaleString("en-IN")} | Jama: ₹${summary.totalPaid.toLocaleString("en-IN")}`,
     `• ${statusLine}`,
-    `• Khali Jar Balance: ${summary.jarBalance} Jar`,
+    `• Pending Empty Jars (Khali Jar Baaki): *${summary.pendingEmptyJars} Jars* (Delivered: ${summary.totalJarsDelivered}, Returned: ${summary.emptyJarsReturned})`,
     ...(recentTxs.length
       ? [
           ``,
@@ -448,13 +536,29 @@ async function createQrBillCardBlob(customer, summary, siteSettings = {}) {
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
 }
 
-export default function KhataBook({ orders = [], siteSettings = {} }) {
+export default function KhataBook({
+  orders = [],
+  siteSettings = {},
+  customers: controlledCustomers = null,
+  onChangeCustomers = null,
+  firebaseStatus = "connecting",
+}) {
   const activeUpi = siteSettings.upiId || OWNER_UPI_ID;
   const activeOwnerName = siteSettings.ownerName || "Jeeshan Ali";
   const activePhoneDigits = String(siteSettings.phone || "9798093596").replace(/\D/g, "").slice(-10) || "9798093596";
   const activePhoneDisplay = `+91 ${activePhoneDigits}`;
-  const [customers, setCustomers] = useState([]);
+  const isControlled = Array.isArray(controlledCustomers) && typeof onChangeCustomers === "function";
+  const [localCustomers, setLocalCustomers] = useState([]);
   const [hydrated, setHydrated] = useState(false);
+  const customers = isControlled ? controlledCustomers : localCustomers;
+  const setCustomers = (updater) => {
+    if (isControlled) {
+      const next = typeof updater === "function" ? updater(controlledCustomers) : updater;
+      onChangeCustomers(next);
+    } else {
+      setLocalCustomers(updater);
+    }
+  };
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all"); // all | due | overdue | settled
   const [selectedId, setSelectedId] = useState(null);
@@ -495,12 +599,19 @@ export default function KhataBook({ orders = [], siteSettings = {} }) {
   const [showMyQrModal, setShowMyQrModal] = useState(false);
 
   useEffect(() => {
+    if (isControlled) {
+      if (controlledCustomers.length > 0 && !selectedId) {
+        setSelectedId(controlledCustomers[0].id);
+      }
+      setHydrated(true);
+      return;
+    }
     try {
       const saved = localStorage.getItem(KHATA_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setCustomers(parsed);
+          setLocalCustomers(parsed);
           setSelectedId(parsed[0].id);
           setHydrated(true);
           return;
@@ -510,23 +621,82 @@ export default function KhataBook({ orders = [], siteSettings = {} }) {
       // Fallback to sample data
     }
     const seeded = createSampleCustomers();
-    setCustomers(seeded);
+    setLocalCustomers(seeded);
     setSelectedId(seeded[0].id);
     setHydrated(true);
-  }, []);
+  }, [isControlled, controlledCustomers]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (isControlled || !hydrated) return;
     try {
-      localStorage.setItem(KHATA_KEY, JSON.stringify(customers));
+      localStorage.setItem(KHATA_KEY, JSON.stringify(localCustomers));
     } catch {
       // Ignore quota exceeded
     }
-  }, [customers, hydrated]);
+  }, [isControlled, localCustomers, hydrated]);
 
   function notify(msg) {
     setToastMsg(msg);
     window.setTimeout(() => setToastMsg(""), 4000);
+  }
+
+  function adjustEmptyJarReturned(custId, delta) {
+    const today = todayIso();
+    const quickId = `TX-RET-${today}`;
+    let feedbackMsg = "";
+
+    setCustomers((prev) =>
+      prev.map((c) => {
+        if (c.id !== custId) return c;
+        const sum = summarizeCustomer(c);
+        if (delta < 0 && sum.emptyJarsReturned <= 0) {
+          feedbackMsg = `⚠️ ${c.name} ke Returned Empty Jars pehle se 0 hain.`;
+          return c;
+        }
+
+        const existingIdx = (c.transactions || []).findIndex((t) => t.id === quickId);
+        let nextTxs = [...(c.transactions || [])];
+
+        if (existingIdx >= 0) {
+          const curTx = nextTxs[existingIdx];
+          const updatedRet = Number(curTx.jarsReturned || 0) + delta;
+          if (updatedRet === 0 && Number(curTx.jarsGiven || 0) === 0 && Number(curTx.amount || 0) === 0) {
+            nextTxs.splice(existingIdx, 1);
+          } else {
+            nextTxs[existingIdx] = {
+              ...curTx,
+              jarsReturned: updatedRet,
+              note: `Khali Jar Wapas (${updatedRet >= 0 ? `+${updatedRet}` : updatedRet})`,
+              date: nowStamp(),
+              isoDate: today,
+            };
+          }
+        } else {
+          nextTxs.unshift({
+            id: quickId,
+            type: "note",
+            amount: 0,
+            jarsGiven: 0,
+            jarsReturned: delta,
+            mode: "Jar",
+            note: `Khali Jar Wapas (${delta > 0 ? `+${delta}` : delta})`,
+            date: nowStamp(),
+            isoDate: today,
+          });
+        }
+
+        const nextCustomer = {
+          ...c,
+          jarsWithCustomer: Math.max(0, sum.totalJarsDelivered - Math.max(0, sum.emptyJarsReturned + delta)),
+          transactions: nextTxs,
+        };
+        const nextSum = summarizeCustomer(nextCustomer);
+        feedbackMsg = `♻️ ${c.name}: Empty Returned = ${nextSum.emptyJarsReturned} | Pending Empty = ${nextSum.pendingEmptyJars}`;
+        return nextCustomer;
+      })
+    );
+
+    if (feedbackMsg) notify(feedbackMsg);
   }
 
   const totals = useMemo(() => {
@@ -1129,9 +1299,11 @@ export default function KhataBook({ orders = [], siteSettings = {} }) {
         </article>
 
         <article className="rounded-2xl border border-sky-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Khali Jars Bahar</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Total Empty Jars Pending in Market</p>
           <p className="mt-2 text-3xl font-black text-sky-800">{totals.totalJarsOut} Jars</p>
-          <p className="mt-2 text-xs text-slate-500">Customers ke paas plant ke jars</p>
+          <p className="mt-2 text-xs text-slate-500">
+            {firebaseStatus === "connected" ? "🔥 Firebase Synced" : "Delivered − Returned balance"}
+          </p>
         </article>
       </div>
 
@@ -1341,10 +1513,37 @@ export default function KhataBook({ orders = [], siteSettings = {} }) {
                       <p className="mt-0.5 text-xs text-slate-500">
                         📞 +91 {customer.phone} • 📍 {customer.address}
                       </p>
-                      <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] font-semibold text-slate-600">
+                      <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-600">
                         <span>Bill: {money(summary.totalBill)}</span>
                         <span className="text-emerald-700">Jama: {money(summary.totalPaid)}</span>
-                        <span className="text-sky-700">Khali Jar: {summary.jarBalance}</span>
+                        <span>Delivered: {summary.totalJarsDelivered}</span>
+                        <span className="text-cyan-800">Empty Ret: {summary.emptyJarsReturned}</span>
+                        <span className={summary.pendingEmptyJars > 0 ? "font-extrabold text-amber-700" : "text-emerald-700"}>
+                          Pending Empty: {summary.pendingEmptyJars}
+                        </span>
+                      </div>
+
+                      {/* Quick 1-Second +1 / -1 Empty Jar Return Tracker */}
+                      <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50/80 px-2 py-1 text-[11px]" onClick={(e) => e.stopPropagation()}>
+                        <span className="font-bold text-sky-900">♻️ Empty Returned:</span>
+                        <button
+                          type="button"
+                          onClick={() => adjustEmptyJarReturned(customer.id, -1)}
+                          disabled={summary.emptyJarsReturned <= 0}
+                          aria-label={`${customer.name} Empty Returned minus 1`}
+                          className="grid size-6 place-items-center rounded-md border border-slate-200 bg-white font-black text-slate-700 hover:bg-rose-50 disabled:opacity-40"
+                        >
+                          −1
+                        </button>
+                        <strong className="min-w-[24px] text-center text-xs font-black text-sky-950">{summary.emptyJarsReturned}</strong>
+                        <button
+                          type="button"
+                          onClick={() => adjustEmptyJarReturned(customer.id, 1)}
+                          aria-label={`${customer.name} Empty Returned plus 1`}
+                          className="grid size-6 place-items-center rounded-md bg-cyan-700 font-black text-white hover:bg-cyan-800"
+                        >
+                          +1
+                        </button>
                       </div>
                     </div>
 
@@ -1370,7 +1569,7 @@ export default function KhataBook({ orders = [], siteSettings = {} }) {
                       rel="noreferrer"
                       className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-700"
                     >
-                      💬 WhatsApp + QR Link
+                      💬 Send WhatsApp Bill
                     </a>
                     <button
                       type="button"
@@ -1477,8 +1676,13 @@ export default function KhataBook({ orders = [], siteSettings = {} }) {
                   </strong>
                 </div>
                 <div className="rounded-xl bg-sky-50 p-3">
-                  <span className="block text-[11px] font-bold text-sky-700">Khali Jars</span>
-                  <strong className="text-sm font-black text-sky-800">{selectedEntry.summary.jarBalance} Jars</strong>
+                  <span className="block text-[11px] font-bold text-sky-700">Pending Empty Jars</span>
+                  <strong className="text-sm font-black text-sky-800">
+                    {selectedEntry.summary.pendingEmptyJars} Jars{" "}
+                    <span className="text-[10px] font-bold text-slate-500">
+                      ({selectedEntry.summary.totalJarsDelivered} del − {selectedEntry.summary.emptyJarsReturned} ret)
+                    </span>
+                  </strong>
                 </div>
               </div>
 
@@ -1490,7 +1694,7 @@ export default function KhataBook({ orders = [], siteSettings = {} }) {
                   rel="noreferrer"
                   className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-extrabold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700 sm:text-sm"
                 >
-                  💬 WhatsApp Bill + QR Link
+                  💬 Send WhatsApp Bill
                 </a>
                 <button
                   type="button"

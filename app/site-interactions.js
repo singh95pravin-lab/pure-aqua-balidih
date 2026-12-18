@@ -221,6 +221,8 @@
   let currentLiveState = { mode: 'auto', message: '', tds: DEFAULT_TDS };
   let editorLiveMode = 'auto';
   let refreshBulkCalculatorFn = null;
+  let closeVoiceOrderModalFn = null;
+  let closeParentsPlanModalFn = null;
 
   function applySiteSettingsToDom() {
     const cfg = getSiteConfig();
@@ -280,6 +282,13 @@
         `Namaste ${cfg.ownerName} ji, mujhe ${cfg.brandTitle} 20L water jar mangwana hai.`
       )}`;
     }
+    const vFallbackWa = document.getElementById('voiceFallbackWaBtn');
+    const vErrWa = document.getElementById('voiceErrorWaLink');
+    const defaultVoiceFallbackHref = `https://wa.me/91${cfg.phone}?text=${encodeURIComponent(
+      `Namaste ${cfg.ownerName} ji, mujhe ${cfg.brandTitle} 20L water jar order karna hai.`
+    )}`;
+    if (vFallbackWa) vFallbackWa.href = defaultVoiceFallbackHref;
+    if (vErrWa) vErrWa.href = defaultVoiceFallbackHref;
 
     // 4. Rate Cards & Order Tabs
     const rcPlant = document.getElementById('rateCardPlantPrice');
@@ -348,6 +357,14 @@
     const fSrvBulk = document.getElementById('footerServiceBulk');
     const fAreas = document.getElementById('footerAccAreasText');
     const fPlant = document.getElementById('footerAccPlantText');
+    const p15 = document.getElementById('parentsPlan15Price');
+    const p30 = document.getElementById('parentsPlan30Price');
+    const p15Btn = document.getElementById('parentsPkg15Btn');
+    const p30Btn = document.getElementById('parentsPkg30Btn');
+    if (p15) p15.innerHTML = `₹${(15 * deliveryRate).toLocaleString('en-IN')} <span>/ mahina</span>`;
+    if (p30) p30.innerHTML = `₹${(30 * deliveryRate).toLocaleString('en-IN')} <span>/ mahina</span>`;
+    if (p15Btn) p15Btn.textContent = `15 Jars / Month (₹${(15 * deliveryRate).toLocaleString('en-IN')})`;
+    if (p30Btn) p30Btn.textContent = `30 Jars / Month (₹${(30 * deliveryRate).toLocaleString('en-IN')})`;
     if (fHelp && cfg.footerHelpTitle) fHelp.textContent = cfg.footerHelpTitle;
     if (fSrvPlant) fSrvPlant.innerHTML = `<strong>₹${pickupRate} Plant Pickup</strong> — Plant se khud 20L jar le jayein`;
     if (fSrvDel) fSrvDel.innerHTML = `<strong>₹${deliveryRate} Home Delivery</strong> — Ghar ke gate tak Tempo se delivery`;
@@ -396,6 +413,8 @@
     bindSecretOwnerEntry();
     bindOwnerDashboard();
     bindLabModal();
+    bindVoiceOrderModal();
+    bindParentsPlanModal();
     bindUpiCopy();
     initFooterAccordions();
     updateOrderPricing();
@@ -2378,6 +2397,624 @@
     }, 5500);
   }
 
+  // =========================================================================
+  // ROCK-SOLID VOICE ORDER (WEB SPEECH API + HINGLISH/ENGLISH + WHATSAPP)
+  // =========================================================================
+  const VOICE_WORD_NUMBERS = {
+    ek: 1, one: 1, a: 1, 'एक': 1,
+    do: 2, two: 2, 'दो': 2,
+    teen: 3, three: 3, 'तीन': 3,
+    char: 4, chaar: 4, four: 4, 'चार': 4,
+    paanch: 5, panch: 5, five: 5, 'पांच': 5, 'पाँच': 5,
+    chhah: 6, chhe: 6, che: 6, six: 6, 'छह': 6, 'छे': 6,
+    saat: 7, sat: 7, seven: 7, 'सात': 7,
+    aath: 8, ath: 8, eight: 8, 'आठ': 8,
+    nau: 9, nine: 9, 'नौ': 9,
+    das: 10, dus: 10, ten: 10, 'दस': 10,
+    gyarah: 11, eleven: 11, 'ग्यारह': 11,
+    barah: 12, twelve: 12, 'बारह': 12,
+    pandrah: 15, fifteen: 15, 'पंद्रह': 15, 'पन्द्रह': 15,
+    bees: 20, bis: 20, twenty: 20, 'बीस': 20,
+    pachas: 50, fifty: 50, 'पचास': 50,
+    sau: 100, hundred: 100, 'सौ': 100
+  };
+
+  function toAsciiDigits(text) {
+    return String(text || '').replace(/[०-९]/g, (ch) => String('०१२३४५६७८९'.indexOf(ch)));
+  }
+
+  function extractJarQuantity(rawText) {
+    const normalized = toAsciiDigits(rawText).toLowerCase().trim();
+    if (!normalized) return 0;
+
+    // 1. Numeric digits directly before jar/pani/water/bottle/can
+    const digitUnitMatch = normalized.match(/\b(\d{1,3})\s*(?:jar|jars|jarr|pani|paani|water|bottle|bottles|botal|can|cans|जार|पानी)\b/i);
+    if (digitUnitMatch) {
+      const n = parseInt(digitUnitMatch[1], 10);
+      if (n >= 1 && n <= 1000) return n;
+    }
+
+    // 2. Hindi/Hinglish/English word right before jar/pani/water/bottle/can
+    const wordKeys = Object.keys(VOICE_WORD_NUMBERS).join('|');
+    const wordUnitRegex = new RegExp(`(?:^|\\s)(${wordKeys})\\s+(?:jar|jars|jarr|pani|paani|water|bottle|bottles|botal|can|cans|जार|पानी)(?:\\s|$|[.,!?])`, 'i');
+    const wordUnitMatch = normalized.match(wordUnitRegex);
+    if (wordUnitMatch && VOICE_WORD_NUMBERS[wordUnitMatch[1]]) {
+      return VOICE_WORD_NUMBERS[wordUnitMatch[1]];
+    }
+
+    // 3. Fallback: standalone word number or 1-3 digit number (excluding 10-digit phone numbers)
+    const strippedPhones = normalized.replace(/(?:\+?91[\s-]?)?[6-9]\d{9}/g, ' ');
+    const standaloneDigit = strippedPhones.match(/\b(\d{1,3})\b/);
+    if (standaloneDigit) {
+      const n = parseInt(standaloneDigit[1], 10);
+      if (n >= 1 && n <= 500) return n;
+    }
+
+    const tokens = strippedPhones.split(/[\s,।.!?]+/).filter(Boolean);
+    for (let i = 0; i < tokens.length; i += 1) {
+      if (VOICE_WORD_NUMBERS[tokens[i]]) return VOICE_WORD_NUMBERS[tokens[i]];
+    }
+
+    return 0;
+  }
+
+  function bindVoiceOrderModal() {
+    const backdrop = document.getElementById('voiceOrderBackdrop');
+    const modal = document.getElementById('voiceOrderModal');
+    const closeBtn = document.getElementById('closeVoiceOrderBtn');
+    const inlineOpenBtn = document.getElementById('openVoiceOrderBtn');
+    const fabOpenBtn = document.getElementById('fabVoiceBtn');
+
+    const langBar = document.getElementById('voiceLangBar');
+    const langHiBtn = document.getElementById('voiceLangHiBtn');
+    const langEnBtn = document.getElementById('voiceLangEnBtn');
+
+    const unsupportedBox = document.getElementById('voiceUnsupportedBox');
+    const unsupportedTitle = document.getElementById('voiceUnsupportedTitle');
+    const unsupportedDesc = document.getElementById('voiceUnsupportedDesc');
+    const fallbackWaBtn = document.getElementById('voiceFallbackWaBtn');
+
+    const idleBox = document.getElementById('voiceIdleBox');
+    const startBtn = document.getElementById('voiceStartBtn');
+    const envNote = document.getElementById('voiceEnvNote');
+
+    const listeningBox = document.getElementById('voiceListeningBox');
+    const livePreview = document.getElementById('voiceLivePreview');
+    const stopBtn = document.getElementById('voiceStopBtn');
+
+    const errorBox = document.getElementById('voiceErrorBox');
+    const errorTextEl = document.getElementById('voiceErrorText');
+    const retryBtn = document.getElementById('voiceRetryBtn');
+    const errorWaLink = document.getElementById('voiceErrorWaLink');
+
+    const resultBox = document.getElementById('voiceResultBox');
+    const transcriptInput = document.getElementById('voiceTranscriptInput');
+    const jarHighlight = document.getElementById('voiceJarHighlight');
+    const jarHighlightText = document.getElementById('voiceJarHighlightText');
+    const fillFormBtn = document.getElementById('voiceFillFormBtn');
+    const confirmWaBtn = document.getElementById('voiceConfirmWaBtn');
+    const reRecordBtn = document.getElementById('voiceReRecordBtn');
+
+    if (!modal || !backdrop) return;
+
+    let voiceLang = 'hi-IN';
+    let activeRecognition = null;
+    let recognitionSeq = 0;
+    let sessionManualStop = false;
+    let sessionHadError = false;
+    let finalTranscript = '';
+    let latestInterim = '';
+
+    function getSpeechCtor() {
+      if (typeof window === 'undefined') return null;
+      return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    }
+
+    function isLocalOrHttps() {
+      if (typeof window === 'undefined') return true;
+      const host = String(window.location.hostname || '').toLowerCase();
+      if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return true;
+      return window.location.protocol === 'https:' || window.isSecureContext === true;
+    }
+
+    function buildVoiceWaHref(spokenText) {
+      const cfg = getSiteConfig();
+      const qty = extractJarQuantity(spokenText);
+      const cleanOrder = String(spokenText || '').trim();
+      const lines = [
+        `Namaste ${cfg.ownerName} ji!`,
+        `Mera *Voice Order (${cfg.brandTitle} Balidih)*:`,
+        cleanOrder ? `"${cleanOrder}"` : 'Mujhe 20L RO Water Jar order karna hai.',
+        qty > 0 ? `*Jars:* ${qty} Jar(s) (Est. ₹${(qty * cfg.homeDeliveryRate).toLocaleString('en-IN')})` : '',
+        `Kripya confirm karein.`
+      ].filter(Boolean);
+      return `https://wa.me/91${cfg.phone}?text=${encodeURIComponent(lines.join('\n'))}`;
+    }
+
+    function syncTranscriptHelpers() {
+      if (!transcriptInput) return;
+      const currentText = transcriptInput.value.trim();
+      const qty = extractJarQuantity(currentText);
+      const cfg = getSiteConfig();
+
+      if (jarHighlight && jarHighlightText) {
+        if (qty > 0) {
+          const est = qty * (qty >= cfg.bulkDiscountMinJars && cfg.bulkDiscountPercent > 0
+            ? Math.round(cfg.homeDeliveryRate * (1 - cfg.bulkDiscountPercent / 100))
+            : cfg.homeDeliveryRate);
+          jarHighlight.hidden = false;
+          jarHighlightText.textContent = `💧 ${qty} Jar${qty > 1 ? 's' : ''} detected • Est. ₹${est.toLocaleString('en-IN')}`;
+        } else {
+          jarHighlight.hidden = true;
+        }
+      }
+
+      if (confirmWaBtn) {
+        confirmWaBtn.href = buildVoiceWaHref(currentText);
+      }
+    }
+
+    function setVoiceView(viewName) {
+      if (unsupportedBox) unsupportedBox.hidden = viewName !== 'unsupported';
+      if (idleBox) idleBox.hidden = viewName !== 'idle';
+      if (listeningBox) listeningBox.hidden = viewName !== 'listening';
+      if (errorBox) errorBox.hidden = viewName !== 'error';
+      if (resultBox) resultBox.hidden = viewName !== 'result';
+      if (langBar) langBar.hidden = viewName === 'unsupported';
+    }
+
+    function updateLangPills() {
+      const isHi = voiceLang === 'hi-IN';
+      if (langHiBtn) {
+        langHiBtn.classList.toggle('active', isHi);
+        langHiBtn.setAttribute('aria-pressed', String(isHi));
+      }
+      if (langEnBtn) {
+        langEnBtn.classList.toggle('active', !isHi);
+        langEnBtn.setAttribute('aria-pressed', String(!isHi));
+      }
+      if (envNote) {
+        envNote.textContent = isHi
+          ? 'Hindi / Hinglish mode active (hi-IN) • Tez aur saaf pehchan'
+          : 'Indian English mode active (en-IN) • Clear English recognition';
+      }
+    }
+
+    function showVoiceError(msg) {
+      const cfg = getSiteConfig();
+      if (errorTextEl) errorTextEl.textContent = msg;
+      if (errorWaLink) {
+        errorWaLink.href = `https://wa.me/91${cfg.phone}?text=${encodeURIComponent(
+          `Namaste ${cfg.ownerName} ji, mujhe ${cfg.brandTitle} 20L water jar order karna hai.`
+        )}`;
+      }
+      setVoiceView('error');
+    }
+
+    function abortActiveRecognition() {
+      recognitionSeq += 1;
+      if (!activeRecognition) return;
+      const toStop = activeRecognition;
+      activeRecognition = null;
+      try {
+        toStop.abort();
+      } catch (_) {
+        // Ignore abort cleanup error
+      }
+    }
+
+    function openVoiceModal() {
+      const SpeechCtor = getSpeechCtor();
+      const secureOk = isLocalOrHttps();
+      const cfg = getSiteConfig();
+      const waFallback = `https://wa.me/91${cfg.phone}?text=${encodeURIComponent(
+        `Namaste ${cfg.ownerName} ji, mujhe ${cfg.brandTitle} 20L water jar order karna hai.`
+      )}`;
+      if (fallbackWaBtn) fallbackWaBtn.href = waFallback;
+      if (errorWaLink) errorWaLink.href = waFallback;
+
+      updateLangPills();
+      backdrop.hidden = false;
+      modal.hidden = false;
+      document.body.style.overflow = 'hidden';
+
+      if (!SpeechCtor) {
+        if (unsupportedTitle) unsupportedTitle.textContent = 'Direct WhatsApp se Voice Order Bhejein';
+        if (unsupportedDesc) {
+          unsupportedDesc.textContent =
+            'Aapka browser direct mic speech support nahi karta — neeche button dabayein aur seedhe WhatsApp par voice note bhej dein!';
+        }
+        setVoiceView('unsupported');
+        return;
+      }
+
+      if (!secureOk) {
+        if (unsupportedTitle) unsupportedTitle.textContent = 'HTTPS Zaroori Hai';
+        if (unsupportedDesc) {
+          unsupportedDesc.textContent =
+            'Mic sirf HTTPS link ya localhost par chalta hai. Abhi aap seedhe WhatsApp par voice note bhej sakte hain!';
+        }
+        setVoiceView('unsupported');
+        return;
+      }
+
+      setVoiceView('idle');
+    }
+
+    function closeVoiceModal() {
+      abortActiveRecognition();
+      modal.hidden = true;
+      backdrop.hidden = true;
+      document.body.style.overflow = '';
+    }
+    closeVoiceOrderModalFn = closeVoiceModal;
+
+    function startListening() {
+      const SpeechCtor = getSpeechCtor();
+      if (!SpeechCtor) {
+        setVoiceView('unsupported');
+        return;
+      }
+      if (!isLocalOrHttps()) {
+        showVoiceError('Mic permission allow karein (HTTPS / localhost par hi mic chalta hai).');
+        return;
+      }
+
+      abortActiveRecognition();
+
+      let recognition;
+      try {
+        recognition = new SpeechCtor();
+      } catch (_) {
+        setVoiceView('unsupported');
+        return;
+      }
+
+      recognition.lang = voiceLang;
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+
+      const mySeq = ++recognitionSeq;
+      sessionManualStop = false;
+      sessionHadError = false;
+      finalTranscript = '';
+      latestInterim = '';
+      activeRecognition = recognition;
+
+      if (livePreview) livePreview.textContent = 'Aapki aawaz sunte hi yahan likha jayega...';
+      setVoiceView('listening');
+
+      recognition.onresult = (event) => {
+        if (mySeq !== recognitionSeq) return;
+        let interim = '';
+        let builtFinal = '';
+        for (let i = 0; i < event.results.length; i += 1) {
+          const piece = event.results[i][0] ? event.results[i][0].transcript : '';
+          if (event.results[i].isFinal) {
+            builtFinal += (builtFinal ? ' ' : '') + piece;
+          } else {
+            interim += (interim ? ' ' : '') + piece;
+          }
+        }
+        finalTranscript = builtFinal.trim();
+        latestInterim = interim.trim();
+        const combined = [finalTranscript, latestInterim].filter(Boolean).join(' ').trim();
+        if (livePreview) {
+          livePreview.textContent = combined || 'Sun raha hoon... boliye';
+        }
+      };
+
+      recognition.onerror = (event) => {
+        if (mySeq !== recognitionSeq) return;
+        const code = event && event.error ? event.error : '';
+        if (code === 'aborted' && sessionManualStop) return;
+        sessionHadError = true;
+        activeRecognition = null;
+
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          showVoiceError('Mic permission allow karein browser settings se.');
+        } else if (code === 'no-speech') {
+          showVoiceError('Koi aawaz nahi sunayi di. Mic ke paas thoda saaf dobara bolein.');
+        } else if (code === 'audio-capture') {
+          showVoiceError('Microphone device nahi mila ya kisi aur app mein busy hai.');
+        } else if (code === 'network') {
+          showVoiceError('Internet / speech service network error aaya. Connection check karke dobara bolein.');
+        } else {
+          showVoiceError('Aawaz record nahi ho paayi — kripya dobara koshish karein.');
+        }
+      };
+
+      recognition.onend = () => {
+        if (mySeq !== recognitionSeq) return;
+        activeRecognition = null;
+        if (sessionHadError) return;
+
+        const combined = [finalTranscript, latestInterim].filter(Boolean).join(' ').trim();
+        if (combined) {
+          if (transcriptInput) transcriptInput.value = combined;
+          syncTranscriptHelpers();
+          setVoiceView('result');
+        } else {
+          showVoiceError('Koi aawaz nahi sunayi di. Mic ke paas thoda saaf dobara bolein.');
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch (_) {
+        activeRecognition = null;
+        showVoiceError('Mic start nahi ho paaya — kripya browser permission check karke Retry karein.');
+      }
+    }
+
+    function stopListening() {
+      if (!activeRecognition) {
+        setVoiceView('idle');
+        return;
+      }
+      sessionManualStop = true;
+      try {
+        activeRecognition.stop();
+      } catch (_) {
+        const combined = [finalTranscript, latestInterim].filter(Boolean).join(' ').trim();
+        if (combined && transcriptInput) {
+          transcriptInput.value = combined;
+          syncTranscriptHelpers();
+          setVoiceView('result');
+        } else {
+          showVoiceError('Koi aawaz nahi sunayi di. Dobara bolein.');
+        }
+      }
+    }
+
+    function switchVoiceLanguage(nextLang) {
+      if (voiceLang === nextLang) return;
+      voiceLang = nextLang;
+      updateLangPills();
+      if (activeRecognition) {
+        startListening();
+      }
+    }
+
+    if (inlineOpenBtn) inlineOpenBtn.addEventListener('click', openVoiceModal);
+    if (fabOpenBtn) fabOpenBtn.addEventListener('click', openVoiceModal);
+    if (closeBtn) closeBtn.addEventListener('click', closeVoiceModal);
+    backdrop.addEventListener('click', closeVoiceModal);
+
+    if (langHiBtn) langHiBtn.addEventListener('click', () => switchVoiceLanguage('hi-IN'));
+    if (langEnBtn) langEnBtn.addEventListener('click', () => switchVoiceLanguage('en-IN'));
+
+    if (startBtn) startBtn.addEventListener('click', startListening);
+    if (retryBtn) retryBtn.addEventListener('click', startListening);
+    if (reRecordBtn) reRecordBtn.addEventListener('click', startListening);
+    if (stopBtn) stopBtn.addEventListener('click', stopListening);
+
+    if (transcriptInput) {
+      transcriptInput.addEventListener('input', syncTranscriptHelpers);
+    }
+
+    if (fillFormBtn) {
+      fillFormBtn.addEventListener('click', () => {
+        const qty = extractJarQuantity(transcriptInput ? transcriptInput.value : '');
+        if (qty > 0 && jarQtyInput) {
+          if (qty >= 20 && orderMode !== 'bulk') setOrderMode('bulk');
+          else if (qty < 20 && orderMode !== 'delivery') setOrderMode('delivery');
+          jarQtyInput.value = String(Math.min(1000, qty));
+          updateOrderPricing();
+        }
+        closeVoiceModal();
+        const orderSection = document.getElementById('order');
+        if (orderSection) orderSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showFeedback(
+          orderFeedback,
+          qty > 0
+            ? `🎤 Voice Order se ${qty} Jar form mein bhar diye gaye hain! Naam & number daalkar submit karein.`
+            : '🎤 Form khul gaya hai — apni details verify karein.'
+        );
+      });
+    }
+  }
+
+  // =========================================================================
+  // BOOK FOR PARENTS (MONTHLY PLAN) + FIREBASE SAVE + UPI/WHATSAPP ADVANCE
+  // =========================================================================
+  const PARENTS_PLAN_STORAGE_KEY = 'pure_aqua_parents_plans_v1';
+  const FIREBASE_PROJECT_ID = 'pure-aqua-balidih';
+  const FIREBASE_API_KEY = 'AIzaSyBzz97oGxIOQAb3wKWUnqgEoTYVfQjr-sc';
+
+  async function saveParentsPlanToFirebase(planRecord) {
+    const docUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/settings/liveStatus`;
+    try {
+      let existingList = [];
+      try {
+        const getRes = await fetch(`${docUrl}?key=${encodeURIComponent(FIREBASE_API_KEY)}`, { cache: 'no-store' });
+        if (getRes.ok) {
+          const doc = await getRes.json();
+          const raw = doc && doc.fields && doc.fields.parentPlansJson && doc.fields.parentPlansJson.stringValue;
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) existingList = parsed;
+          }
+        }
+      } catch (_) {
+        // Proceed with local record if read fails
+      }
+
+      const nextList = [planRecord, ...existingList].slice(0, 100);
+      const patchUrl =
+        `${docUrl}?updateMask.fieldPaths=parentPlansJson&updateMask.fieldPaths=adminUpdatedAt` +
+        `&key=${encodeURIComponent(FIREBASE_API_KEY)}`;
+
+      const patchRes = await fetch(patchUrl, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fields: {
+            parentPlansJson: { stringValue: JSON.stringify(nextList) },
+            adminUpdatedAt: { stringValue: new Date().toISOString() }
+          }
+        })
+      });
+      return patchRes.ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function bindParentsPlanModal() {
+    const backdrop = document.getElementById('parentsPlanBackdrop');
+    const modal = document.getElementById('parentsPlanModal');
+    const closeBtn = document.getElementById('closeParentsPlanBtn');
+    const doneBtn = document.getElementById('doneParentsPlanBtn');
+    const formView = document.getElementById('parentsPlanFormView');
+    const confirmView = document.getElementById('parentsPlanConfirmView');
+    const form = document.getElementById('parentsPlanForm');
+    const pkg15Btn = document.getElementById('parentsPkg15Btn');
+    const pkg30Btn = document.getElementById('parentsPkg30Btn');
+    const parentNameInput = document.getElementById('parentName');
+    const parentAddressInput = document.getElementById('parentAddress');
+    const parentPhoneInput = document.getElementById('parentPhone');
+    const payerNameInput = document.getElementById('payerName');
+    const errorEl = document.getElementById('parentsPlanError');
+    const submitBtn = document.getElementById('submitParentsPlanBtn');
+    const savedIdEl = document.getElementById('parentsPlanSavedId');
+    const summaryEl = document.getElementById('parentsPlanConfirmSummary');
+    const upiPayLink = document.getElementById('parentsUpiPayLink');
+    const waConfirmLink = document.getElementById('parentsWaConfirmLink');
+
+    if (!modal || !backdrop || !form) return;
+
+    let selectedPkg = 15;
+
+    function selectPackage(jars) {
+      selectedPkg = jars === 30 ? 30 : 15;
+      if (pkg15Btn) pkg15Btn.classList.toggle('active', selectedPkg === 15);
+      if (pkg30Btn) pkg30Btn.classList.toggle('active', selectedPkg === 30);
+    }
+
+    function openModal(jars) {
+      selectPackage(jars);
+      if (errorEl) {
+        errorEl.hidden = true;
+        errorEl.textContent = '';
+      }
+      if (formView) formView.hidden = false;
+      if (confirmView) confirmView.hidden = true;
+      backdrop.hidden = false;
+      modal.hidden = false;
+      document.body.style.overflow = 'hidden';
+      if (parentNameInput) parentNameInput.focus();
+    }
+
+    function closeModal() {
+      modal.hidden = true;
+      backdrop.hidden = true;
+      document.body.style.overflow = '';
+    }
+    closeParentsPlanModalFn = closeModal;
+
+    document.querySelectorAll('.parents-book-btn[data-parents-plan]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const jars = parseInt(btn.getAttribute('data-parents-plan'), 10);
+        openModal(jars);
+      });
+    });
+
+    if (pkg15Btn) pkg15Btn.addEventListener('click', () => selectPackage(15));
+    if (pkg30Btn) pkg30Btn.addEventListener('click', () => selectPackage(30));
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (doneBtn) doneBtn.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', closeModal);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const parentName = parentNameInput ? parentNameInput.value.trim() : '';
+      const parentAddress = parentAddressInput ? parentAddressInput.value.trim() : '';
+      const rawPhone = parentPhoneInput ? parentPhoneInput.value.trim() : '';
+      const payerName = payerNameInput ? payerNameInput.value.trim() : '';
+
+      const showErr = (msg) => {
+        if (!errorEl) return;
+        errorEl.textContent = msg;
+        errorEl.hidden = false;
+      };
+
+      if (parentName.length < 2) return showErr("Kripya Parent's Name likhein.");
+      if (parentAddress.length < 4) return showErr('Kripya Village / Ghar ka poora pata likhein.');
+      const phoneCheck = normalizeIndianPhone(rawPhone);
+      if (!phoneCheck.valid) return showErr(phoneCheck.reason);
+      if (payerName.length < 2) return showErr("Kripya apna (Payer's) naam likhein.");
+
+      if (errorEl) errorEl.hidden = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Saving to Firebase...';
+      }
+
+      const cfg = getSiteConfig();
+      const amount = selectedPkg * cfg.homeDeliveryRate;
+      const planId = `PP-${Math.floor(100 + Math.random() * 899)}`;
+      const now = new Date();
+      const isoDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+      const record = {
+        id: planId,
+        packageJars: selectedPkg,
+        amount,
+        parentName,
+        parentAddress,
+        parentPhone: phoneCheck.digits,
+        payerName,
+        isoDate,
+        createdAt: now.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })
+      };
+
+      try {
+        const savedRaw = localStorage.getItem(PARENTS_PLAN_STORAGE_KEY);
+        const existing = savedRaw ? JSON.parse(savedRaw) : [];
+        const nextLocal = [record, ...(Array.isArray(existing) ? existing : [])];
+        localStorage.setItem(PARENTS_PLAN_STORAGE_KEY, JSON.stringify(nextLocal));
+      } catch (_) {
+        // Ignore storage error
+      }
+
+      const firebaseOk = await saveParentsPlanToFirebase(record);
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '✓ Save & Proceed to Advance UPI / WhatsApp';
+      }
+
+      const ownerUpi = cfg.upiId || OWNER_UPI_ID;
+      const upiHref = `upi://pay?pa=${encodeURIComponent(ownerUpi)}&pn=${encodeURIComponent(`${cfg.ownerName} ${cfg.brandTitle}`)}&am=${amount}&cu=INR&tn=${encodeURIComponent(`Parents Plan ${planId} (${selectedPkg} Jars)`)}`;
+      const waText = [
+        `*${cfg.brandTitle} Balidih — Parents Monthly Plan Booking* 🏡💧`,
+        `Booking ID: *#${planId}*`,
+        `• Plan: *${selectedPkg} Jars / Month* (₹${amount.toLocaleString('en-IN')} Advance)`,
+        `• Parent Name: *${parentName}*`,
+        `• Village / Address: ${parentAddress}`,
+        `• Delivery Phone: +91 ${phoneCheck.digits}`,
+        `• Booked & Paid By: *${payerName}*`,
+        ``,
+        `UPI ID for Advance: ${ownerUpi}`,
+        `Kripya monthly regular delivery start karein!`
+      ].join('\n');
+      const waHref = `https://wa.me/91${cfg.phone}?text=${encodeURIComponent(waText)}`;
+
+      if (savedIdEl) savedIdEl.textContent = `#${planId}`;
+      if (summaryEl) {
+        summaryEl.textContent = `${selectedPkg} Jars/Month (₹${amount.toLocaleString('en-IN')}) for ${parentName} — ${
+          firebaseOk ? 'Firebase mein save ho gaya! Ab UPI ya WhatsApp se advance confirm karein.' : 'Save ho gaya! Ab UPI ya WhatsApp se advance confirm karein.'
+        }`;
+      }
+      if (upiPayLink) upiPayLink.href = upiHref;
+      if (waConfirmLink) waConfirmLink.href = waHref;
+
+      if (formView) formView.hidden = true;
+      if (confirmView) confirmView.hidden = false;
+    });
+  }
+
   function bindLabModal() {
     const labDateEl = document.getElementById('labReportDate');
     if (labDateEl) {
@@ -2404,6 +3041,8 @@
         closePinModal();
         closeOwnerDrawer();
         closeOrderSlipModal();
+        if (typeof closeVoiceOrderModalFn === 'function') closeVoiceOrderModalFn();
+        if (typeof closeParentsPlanModalFn === 'function') closeParentsPlanModalFn();
         toggleLab(false);
       }
     });

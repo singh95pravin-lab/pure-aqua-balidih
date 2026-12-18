@@ -256,6 +256,14 @@ export default function HomeExperience() {
                     🎉 Party / Function Bulk (100+ pe 10% OFF)
                   </button>
                 </div>
+
+                <div className="voice-order-inline-bar">
+                  <span className="voice-inline-hint">🎙️ Type karne ka mann nahi?</span>
+                  <button type="button" className="btn-voice-inline" id="openVoiceOrderBtn">
+                    <span className="voice-mic-dot" aria-hidden="true">🎤</span>
+                    <span>Bol kar Order karein</span>
+                  </button>
+                </div>
       
                 <form id="orderForm" className="clean-form" noValidate={true}>
                   
@@ -569,6 +577,49 @@ export default function HomeExperience() {
               </div>
             </div>
           </section>
+
+          {/* Book for Parents (Monthly Plan) */}
+          <section className="section parents-plan-section" id="parents-plan">
+            <div className="container compact-container">
+              <div className="card card-water-styled reveal-on-scroll">
+                <div className="card-aqua-strip">
+                  <span>🏡 Book for Parents (Monthly Plan)</span>
+                  <span className="banner-chip">City se Ghar Booking</span>
+                </div>
+                <div className="card-inner-pad">
+                  <p className="muted-text" style={{ marginBottom: "14px" }}>
+                    Shahar mein rehte hain? Apne mata-pita ke liye ghar/gaon mein regular 20L RO jar book karein — bina tension time par delivery.
+                  </p>
+
+                  <div className="parents-plan-grid">
+                    <article className="parents-pkg-card">
+                      <div className="parents-pkg-top">
+                        <span className="parents-pkg-badge">Har 2 Din Mein 1 Jar</span>
+                        <strong className="parents-pkg-price" id="parentsPlan15Price">₹300 <span>/ mahina</span></strong>
+                      </div>
+                      <h3>15 Jars / Month</h3>
+                      <p>Chhote parivar ya 2–3 logon ke ghar ke liye best monthly water plan.</p>
+                      <button type="button" className="btn btn-outline btn-block btn-sm parents-book-btn" data-parents-plan="15">
+                        🏡 Book 15 Jars Plan →
+                      </button>
+                    </article>
+
+                    <article className="parents-pkg-card is-popular">
+                      <div className="parents-pkg-top">
+                        <span className="parents-pkg-badge is-blue">Rozana 1 Fresh Jar</span>
+                        <strong className="parents-pkg-price" id="parentsPlan30Price">₹600 <span>/ mahina</span></strong>
+                      </div>
+                      <h3>30 Jars / Month</h3>
+                      <p>Daily 20L RO jar supply — aap bahar se UPI advance pay karein, hum roz pahunchayenge.</p>
+                      <button type="button" className="btn btn-primary btn-block btn-sm parents-book-btn" data-parents-plan="30">
+                        💧 Book 30 Jars Plan →
+                      </button>
+                    </article>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
       
           
           <div className="section-wave-bridge wave-to-alt" id="tempoSectionWave" aria-hidden="true">
@@ -773,7 +824,11 @@ export default function HomeExperience() {
         </footer>
       
         
-        <div className="floating-fab-stack" aria-label="Direct Call aur WhatsApp">
+        <div className="floating-fab-stack" aria-label="Direct Call, Voice Order aur WhatsApp">
+          <button type="button" id="fabVoiceBtn" className="fab-btn fab-voice" aria-label="Bol kar Order karein">
+            <span>🎤</span>
+            <span>Bol kar Order</span>
+          </button>
           <a href="tel:+919798093596" id="fabCallBtn" className="fab-btn fab-call" aria-label="Jeeshan Ali ko Call karein">
             <span>📞</span>
             <span>Call Now</span>
@@ -1045,6 +1100,207 @@ export default function HomeExperience() {
                   <button type="button" className="btn btn-outline btn-sm" id="printPaidReceiptBtn">🖨️ Print Receipt</button>
                   <button type="button" className="btn btn-primary btn-sm" id="donePaidReceiptBtn">✓ Done</button>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Book for Parents Monthly Plan Modal */}
+        <div className="modal-backdrop" id="parentsPlanBackdrop" hidden={true}></div>
+        <div className="modal-dialog modal-parents-plan" id="parentsPlanModal" role="dialog" aria-modal="true" aria-labelledby="parentsPlanTitle" hidden={true}>
+          <div className="slip-receipt-head">
+            <div>
+              <span className="slip-eyebrow">PURE AQUA BALIDIH • PARENTS MONTHLY PLAN</span>
+              <h3 id="parentsPlanTitle">🏡 Parents Ke Liye Book Karein</h3>
+            </div>
+            <button type="button" className="drawer-close" id="closeParentsPlanBtn" aria-label="Band karein">✕</button>
+          </div>
+
+          <div className="modal-body" style={{ padding: "16px 18px 20px" }}>
+            <div id="parentsPlanFormView">
+              <div className="parents-modal-pkg-row" role="group" aria-label="Monthly Package Chunein">
+                <button type="button" className="choice-pill active" data-modal-pkg="15" id="parentsPkg15Btn">
+                  15 Jars / Month (₹300)
+                </button>
+                <button type="button" className="choice-pill" data-modal-pkg="30" id="parentsPkg30Btn">
+                  30 Jars / Month (₹600)
+                </button>
+              </div>
+
+              <form id="parentsPlanForm" className="clean-form" style={{ marginTop: "12px" }} noValidate={true}>
+                <div className="form-group">
+                  <label htmlFor="parentName">Parent&apos;s Name (Mata / Pita ka Naam) *</label>
+                  <input type="text" id="parentName" placeholder="Jaise: Ramashish Singh" required={true} />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="parentAddress">Village / Address (Balidih / Gaon ka Pata) *</label>
+                  <input type="text" id="parentAddress" placeholder="Jaise: Balidih Basti, Near Shiv Mandir" required={true} />
+                </div>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label htmlFor="parentPhone">Phone (Parent / Ghar ka Mobile) *</label>
+                    <input type="tel" id="parentPhone" maxLength={14} placeholder="10-digit mobile number" required={true} />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="payerName">Payer&apos;s Name (Aapka Naam) *</label>
+                    <input type="text" id="payerName" placeholder="Jaise: Rahul (Delhi se)" required={true} />
+                  </div>
+                </div>
+
+                <p className="form-feedback error" id="parentsPlanError" role="alert" hidden={true}></p>
+
+                <button type="submit" className="btn btn-primary btn-block" id="submitParentsPlanBtn" style={{ marginTop: "12px" }}>
+                  ✓ Save &amp; Proceed to Advance UPI / WhatsApp
+                </button>
+              </form>
+            </div>
+
+            <div id="parentsPlanConfirmView" hidden={true}>
+              <div className="paid-success-hero">
+                <span className="paid-check-circle">✓</span>
+                <h4>Parents Plan Saved! (<span id="parentsPlanSavedId">#PP-101</span>)</h4>
+                <p id="parentsPlanConfirmSummary">Aapka monthly plan Firebase mein save ho gaya hai.</p>
+              </div>
+              <div className="slip-modal-actions" style={{ marginTop: "14px" }}>
+                <a href="#" className="btn btn-gateway-pay btn-block" id="parentsUpiPayLink">
+                  💳 Pay Advance via UPI App
+                </a>
+                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="parentsWaConfirmLink">
+                  💬 WhatsApp Pe Advance Confirmation Bhejein
+                </a>
+                <button type="button" className="btn btn-outline btn-block btn-sm" id="doneParentsPlanBtn">
+                  ✓ Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Voice Order Modal */}
+        <div className="modal-backdrop" id="voiceOrderBackdrop" hidden={true}></div>
+        <div className="modal-dialog modal-voice-order" id="voiceOrderModal" role="dialog" aria-modal="true" aria-labelledby="voiceOrderTitle" hidden={true}>
+          <div className="slip-receipt-head">
+            <div>
+              <span className="slip-eyebrow">PURE AQUA BALIDIH • 1-TAP VOICE BOOKING</span>
+              <h3 id="voiceOrderTitle">🎤 Bol kar Order karein</h3>
+            </div>
+            <button type="button" className="drawer-close" id="closeVoiceOrderBtn" aria-label="Voice Order band karein">✕</button>
+          </div>
+
+          <div className="modal-body voice-modal-body">
+            {/* Language Toggle Pill */}
+            <div className="voice-lang-bar" id="voiceLangBar">
+              <span className="voice-lang-label">Bhasha (Language):</span>
+              <div className="voice-lang-pills" role="group" aria-label="Voice recognition language">
+                <button type="button" className="voice-lang-pill active" data-voice-lang="hi-IN" id="voiceLangHiBtn" aria-pressed="true">
+                  🇮🇳 Hindi / Hinglish
+                </button>
+                <button type="button" className="voice-lang-pill" data-voice-lang="en-IN" id="voiceLangEnBtn" aria-pressed="false">
+                  🔤 English
+                </button>
+              </div>
+            </div>
+
+            {/* State: Unsupported Browser or Insecure Origin Fallback */}
+            <div className="voice-state-box voice-unsupported-box" id="voiceUnsupportedBox" hidden={true}>
+              <div className="voice-fallback-icon" aria-hidden="true">💬</div>
+              <h4 id="voiceUnsupportedTitle">Direct WhatsApp se Voice Order Bhejein</h4>
+              <p id="voiceUnsupportedDesc">
+                Aapka browser direct mic speech support nahi karta — neeche button dabayein aur seedhe WhatsApp par voice note ya message bhej dein!
+              </p>
+              <a
+                href="https://wa.me/919798093596?text=Namaste%20Jeeshan%20Ali%20ji%2C%20mujhe%20Pure%20Aqua%2020L%20water%20jar%20order%20karna%20hai."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-whatsapp-cta btn-block"
+                id="voiceFallbackWaBtn"
+              >
+                💬 Direct WhatsApp pe Voice Note bhejein
+              </a>
+            </div>
+
+            {/* State: Idle */}
+            <div className="voice-state-box voice-idle-box" id="voiceIdleBox">
+              <p className="voice-guide-text">
+                Bolein: <strong>&quot;Mujhe 2 jar chahiye Balidih Main Road par&quot;</strong> ya <strong>&quot;Do jar bhej do&quot;</strong>
+              </p>
+              <button type="button" className="voice-mic-hero-btn" id="voiceStartBtn">
+                <span className="voice-mic-circle" aria-hidden="true">🎤</span>
+                <span className="voice-mic-btn-label">Mic Dabayein aur Bolein</span>
+              </button>
+              <span className="voice-secure-note" id="voiceEnvNote">Hindi, Hinglish &amp; English accent supported</span>
+            </div>
+
+            {/* State: Listening */}
+            <div className="voice-state-box voice-listening-box" id="voiceListeningBox" hidden={true}>
+              <div className="voice-pulse-stage" aria-hidden="true">
+                <span className="voice-pulse-ring"></span>
+                <span className="voice-pulse-ring delay"></span>
+                <span className="voice-pulse-core">🎤</span>
+              </div>
+              <p className="voice-listening-title">
+                <span className="voice-live-dot" aria-hidden="true"></span>
+                Sun raha hoon... boliye
+              </p>
+              <div className="voice-live-transcript" id="voiceLivePreview" aria-live="polite">
+                Aapki aawaz sunte hi yahan likha jayega...
+              </div>
+              <button type="button" className="btn voice-stop-btn" id="voiceStopBtn">
+                ⏹ Stop karein
+              </button>
+            </div>
+
+            {/* State: Error & Recovery */}
+            <div className="voice-state-box voice-error-box" id="voiceErrorBox" role="alert" hidden={true}>
+              <p className="voice-error-msg" id="voiceErrorText">Mic permission allow karein browser settings se.</p>
+              <div className="voice-error-actions">
+                <button type="button" className="btn btn-primary btn-sm" id="voiceRetryBtn">
+                  🔄 Dobara Bolein (Retry)
+                </button>
+                <a
+                  href="https://wa.me/919798093596?text=Namaste%20Jeeshan%20Ali%20ji%2C%20mujhe%20Pure%20Aqua%2020L%20water%20jar%20order%20karna%20hai."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-whatsapp-cta btn-sm"
+                  id="voiceErrorWaLink"
+                >
+                  💬 Direct WhatsApp pe Voice Note bhejein
+                </a>
+              </div>
+            </div>
+
+            {/* State: Transcript Ready */}
+            <div className="voice-state-box voice-result-box" id="voiceResultBox" hidden={true}>
+              <label htmlFor="voiceTranscriptInput" className="voice-edit-label">
+                Aapka Order (koi shabd badalna ho toh edit karein):
+              </label>
+              <textarea
+                id="voiceTranscriptInput"
+                className="voice-transcript-textarea"
+                rows={3}
+                placeholder="Yahan aapka bola hua order dikhega..."
+              ></textarea>
+
+              <div className="voice-jar-detected-pill" id="voiceJarHighlight" hidden={true}>
+                <span id="voiceJarHighlightText">💧 2 Jars detected</span>
+                <button type="button" className="voice-fill-form-btn" id="voiceFillFormBtn">
+                  ↓ Form mein bharein
+                </button>
+              </div>
+
+              <div className="voice-result-actions">
+                <a
+                  href="#"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-whatsapp-cta btn-block"
+                  id="voiceConfirmWaBtn"
+                >
+                  💬 Confirm &amp; Send on WhatsApp
+                </a>
+                <button type="button" className="btn btn-outline btn-block btn-sm" id="voiceReRecordBtn">
+                  🎤 Dobara Bolein
+                </button>
               </div>
             </div>
           </div>

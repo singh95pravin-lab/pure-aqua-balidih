@@ -2,6 +2,14 @@ const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "pure-aqua-balidi
 const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || "AIzaSyBzz97oGxIOQAb3wKWUnqgEoTYVfQjr-sc";
 const DOC_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/settings/liveStatus`;
 
+// Short-TTL in-memory snapshot cache (invalidated immediately on any write)
+const SNAPSHOT_CACHE_TTL_MS = 15_000;
+let snapshotCache = { ts: 0, value: null };
+
+export function invalidateFirebaseSnapshotCache() {
+  snapshotCache = { ts: 0, value: null };
+}
+
 const MONTH_MAP = {
   jan: "01",
   feb: "02",
@@ -84,7 +92,12 @@ function cleanPhone10(raw) {
   return digits;
 }
 
-export async function fetchAuthorizedFirebaseSnapshot() {
+export async function fetchAuthorizedFirebaseSnapshot(options = {}) {
+  const bypassCache = Boolean(options?.bypassCache);
+  const now = Date.now();
+  if (!bypassCache && snapshotCache.value && now - snapshotCache.ts < SNAPSHOT_CACHE_TTL_MS) {
+    return { ...snapshotCache.value, cacheHit: true };
+  }
   try {
     const res = await fetch(`${DOC_URL}?key=${encodeURIComponent(FIREBASE_API_KEY)}`, {
       method: "GET",
@@ -92,16 +105,20 @@ export async function fetchAuthorizedFirebaseSnapshot() {
     });
 
     if (res.status === 404) {
-      return {
+      const emptyVal = {
         ok: true,
         source: "firebase_empty",
         customers: [],
+        archivedCustomers: [],
         dispatches: [],
+        websiteOrders: [],
         parentPlans: [],
         expenses: [],
         siteSettings: null,
         updatedAt: "",
       };
+      snapshotCache = { ts: now, value: emptyVal };
+      return { ...emptyVal, cacheHit: false };
     }
 
     if (!res.ok) {
@@ -118,7 +135,7 @@ export async function fetchAuthorizedFirebaseSnapshot() {
     const expenses = safeJsonParse(fields.expensesJson?.stringValue, []);
     const siteSettings = safeJsonParse(fields.siteSettingsJson?.stringValue, null);
 
-    return {
+    const liveVal = {
       ok: true,
       source: "firebase_live",
       customers: Array.isArray(customers) ? customers : [],
@@ -130,6 +147,8 @@ export async function fetchAuthorizedFirebaseSnapshot() {
       siteSettings: siteSettings && typeof siteSettings === "object" ? siteSettings : null,
       updatedAt: fields.adminUpdatedAt?.stringValue || "",
     };
+    snapshotCache = { ts: now, value: liveVal };
+    return { ...liveVal, cacheHit: false };
   } catch (err) {
     return { ok: false, error: err?.message || "Firestore network error" };
   }
@@ -151,6 +170,7 @@ export async function saveVerifiedExpenseToFirebase(expensesList) {
       },
     }),
   });
+  if (res.ok) invalidateFirebaseSnapshotCache();
   return res.ok ? { ok: true, updatedAt: nowIso } : { ok: false, error: `HTTP ${res.status}` };
 }
 
@@ -171,7 +191,278 @@ export async function saveAdminFieldToFirebase(fieldName, value) {
       },
     }),
   });
+  if (res.ok) invalidateFirebaseSnapshotCache();
   return res.ok ? { ok: true, updatedAt: nowIso } : { ok: false, error: `HTTP ${res.status}` };
+}
+
+// ---------------------------------------------------------------------------
+// Structured Business Intelligence Tools (Narrow, Precise, Timestamp-Sorted)
+// ---------------------------------------------------------------------------
+
+export function resolveTxSortMs(tx, fallbackIndex = 0) {
+  if (!tx) return 0;
+  if (tx.createdAtIso) {
+    const ms = Date.parse(tx.createdAtIso);
+    if (!Number.isNaN(ms)) return ms;
+  }
+  const iso = resolveTxIso(tx);
+  if (iso) {
+    const timeMatch = String(tx.date || "").match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+    if (timeMatch) {
+      let hh = Number(timeMatch[1]);
+      const mm = Number(timeMatch[2]);
+      const mer = (timeMatch[3] || "").toLowerCase();
+      if (mer === "pm" && hh < 12) hh += 12;
+      if (mer === "am" && hh === 12) hh = 0;
+      const ms = Date.parse(`${iso}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00+05:30`);
+      if (!Number.isNaN(ms)) return ms;
+    }
+    const dayMs = Date.parse(`${iso}T12:00:00+05:30`);
+    if (!Number.isNaN(dayMs)) return dayMs - fallbackIndex;
+  }
+  const idMsMatch = String(tx.id || "").match(/(\d{13})/);
+  if (idMsMatch) return Number(idMsMatch[1]);
+  return Math.max(0, 100000 - fallbackIndex);
+}
+
+export function get_customer_by_name(data, { nameOrPhone = "" } = {}) {
+  const q = String(nameOrPhone || "").trim().toLowerCase();
+  if (!q) return [];
+  return (data.customers || [])
+    .filter((c) => {
+      const n = String(c.name || "").toLowerCase();
+      const p = cleanPhone10(c.phone);
+      return n.includes(q) || (p && p.includes(q)) || String(c.id || "").toLowerCase() === q;
+    })
+    .map((c) => ({ id: c.id, name: c.name, phone: c.phone, address: c.address, category: c.category || "Ghar" }));
+}
+
+export function get_customer_payment_history(data, { customerId, mode = "all", startIso = null, endIso = null, limit = 20 } = {}) {
+  const cust = (data.customers || []).find((c) => c.id === customerId);
+  if (!cust) return null;
+  const modeLower = String(mode || "all").toLowerCase();
+  const payments = (cust.transactions || [])
+    .map((tx, idx) => ({ tx, sortMs: resolveTxSortMs(tx, idx), iso: resolveTxIso(tx) }))
+    .filter(({ tx, iso }) => {
+      if (tx.type !== "payment" && !(tx.type === "adjustment" && tx.adjustmentDirection === "credit")) return false;
+      if (modeLower !== "all" && !String(tx.mode || "").toLowerCase().includes(modeLower)) return false;
+      if (startIso && (!iso || iso < startIso)) return false;
+      if (endIso && (!iso || iso > endIso)) return false;
+      return true;
+    })
+    .sort((a, b) => b.sortMs - a.sortMs)
+    .slice(0, limit)
+    .map(({ tx, iso, sortMs }) => ({
+      id: tx.id,
+      amount: Number(tx.amount || 0),
+      mode: tx.mode || "Cash",
+      date: tx.date || iso || "Unknown date",
+      isoDate: iso || null,
+      note: tx.note || "",
+      sortMs,
+      hasTimestamp: Boolean(iso || tx.createdAtIso),
+    }));
+
+  return {
+    customerId: cust.id,
+    customerName: cust.name,
+    phone: cust.phone,
+    totalMatchingPayments: payments.length,
+    totalAmount: payments.reduce((s, p) => s + p.amount, 0),
+    payments,
+  };
+}
+
+export function get_latest_customer_payment(data, { customerId } = {}) {
+  const hist = get_customer_payment_history(data, { customerId, limit: 1 });
+  if (!hist) return null;
+  return {
+    customerId: hist.customerId,
+    customerName: hist.customerName,
+    phone: hist.phone,
+    latestPayment: hist.payments[0] || null,
+  };
+}
+
+export function get_customer_outstanding(data, { customerId } = {}) {
+  const cust = (data.customers || []).find((c) => c.id === customerId);
+  if (!cust) return null;
+  const s = summarizeCustomerServer(cust);
+  return {
+    customerId: cust.id,
+    customerName: cust.name,
+    phone: cust.phone,
+    totalBill: s.totalBill,
+    totalPaid: s.totalPaid,
+    outstandingDue: s.due,
+    dueDate: cust.dueDate || null,
+    isOverdue: s.isOverdue,
+    overdueDays: s.overdueDays,
+  };
+}
+
+export function get_customer_khata_summary(data, { customerId, txLimit = 5 } = {}) {
+  const cust = (data.customers || []).find((c) => c.id === customerId);
+  if (!cust) return null;
+  const s = summarizeCustomerServer(cust);
+  const recentTransactions = (cust.transactions || [])
+    .map((tx, idx) => ({ tx, sortMs: resolveTxSortMs(tx, idx), iso: resolveTxIso(tx) }))
+    .sort((a, b) => b.sortMs - a.sortMs)
+    .slice(0, txLimit)
+    .map(({ tx, iso }) => ({
+      id: tx.id,
+      type: tx.type,
+      amount: Number(tx.amount || 0),
+      jarsGiven: Number(tx.jarsGiven || 0),
+      jarsReturned: Number(tx.jarsReturned || 0),
+      mode: tx.mode || "",
+      date: tx.date || iso || "",
+      isoDate: iso || null,
+      note: tx.note || "",
+    }));
+  const customerOrders = (data.websiteOrders || []).filter(
+    (o) => o.khataCustomerId === cust.id || (cleanPhone10(cust.phone) && cleanPhone10(o.phone) === cleanPhone10(cust.phone))
+  );
+  return {
+    customerId: cust.id,
+    customerName: cust.name,
+    phone: cust.phone,
+    address: cust.address,
+    ...s,
+    recentTransactions,
+    ordersCount: customerOrders.length,
+    recentOrders: customerOrders.slice(0, 5),
+  };
+}
+
+export function get_date_range_payments(data, { startIso, endIso, mode = "all" } = {}) {
+  const modeLower = String(mode || "all").toLowerCase();
+  let khataCash = 0;
+  let khataUpi = 0;
+  let khataOther = 0;
+  let khataCount = 0;
+  const entries = [];
+
+  (data.customers || []).forEach((c) => {
+    (c.transactions || []).forEach((tx) => {
+      const iso = resolveTxIso(tx);
+      if (!iso || (startIso && iso < startIso) || (endIso && iso > endIso)) return;
+      if (tx.type !== "payment" && !(tx.type === "adjustment" && tx.adjustmentDirection === "credit")) return;
+      const m = String(tx.mode || "Cash").toLowerCase();
+      if (modeLower !== "all" && !m.includes(modeLower)) return;
+      const amt = Number(tx.amount || 0);
+      khataCount += 1;
+      if (m.includes("upi")) khataUpi += amt;
+      else if (m.includes("cash")) khataCash += amt;
+      else khataOther += amt;
+      entries.push({ customerId: c.id, customerName: c.name, amount: amt, mode: tx.mode || "Cash", date: tx.date || iso });
+    });
+  });
+
+  const dispatch = computeDispatchStats(data.dispatches || [], startIso, endIso);
+  return {
+    startIso,
+    endIso,
+    khataTotal: khataCash + khataUpi + khataOther,
+    khataCash,
+    khataUpi,
+    khataOther,
+    khataCount,
+    dispatchCash: modeLower === "upi" ? 0 : dispatch.cashCollected,
+    dispatchUpi: modeLower === "cash" ? 0 : dispatch.upiCollected,
+    dispatchTotal:
+      modeLower === "cash"
+        ? dispatch.cashCollected
+        : modeLower === "upi"
+        ? dispatch.upiCollected
+        : dispatch.totalCollected,
+    entries: entries.slice(0, 15),
+  };
+}
+
+export function get_today_payments(data, { mode = "all" } = {}) {
+  const today = getTodayIso();
+  return get_date_range_payments(data, { startIso: today, endIso: today, mode });
+}
+
+export function get_pending_orders(data, { limit = 15 } = {}) {
+  const orders = (data.websiteOrders || []).filter((o) => {
+    const st = normalizeOrderStatus(o.status);
+    return st !== "Delivered" && st !== "Cancelled" && st !== "Failed Delivery";
+  });
+  return { count: orders.length, orders: orders.slice(0, limit) };
+}
+
+export function get_delivered_orders(data, { startIso = null, endIso = null, limit = 15 } = {}) {
+  const orders = (data.websiteOrders || []).filter((o) => {
+    if (normalizeOrderStatus(o.status) !== "Delivered") return false;
+    const iso = String(o.deliveryVerification?.verifiedAt || "").slice(0, 10) || o.isoDate || "";
+    if (startIso && iso < startIso) return false;
+    if (endIso && iso > endIso) return false;
+    return true;
+  });
+  const verifiedSales = orders.reduce(
+    (s, o) => s + Number(o.deliveryVerification?.actualAmountPayable ?? o.amount ?? 0),
+    0
+  );
+  return { count: orders.length, verifiedSales, orders: orders.slice(0, limit) };
+}
+
+export function get_failed_deliveries(data, { limit = 15 } = {}) {
+  const orders = (data.websiteOrders || []).filter(
+    (o) => normalizeOrderStatus(o.status) === "Failed Delivery"
+  );
+  return { count: orders.length, orders: orders.slice(0, limit) };
+}
+
+export function get_empty_jar_balance(data) {
+  return toolGetJarIntelligence(data);
+}
+
+export function get_customer_jar_history(data, { customerId } = {}) {
+  const cust = (data.customers || []).find((c) => c.id === customerId);
+  if (!cust) return null;
+  const s = summarizeCustomerServer(cust);
+  const jarTxs = (cust.transactions || [])
+    .filter((tx) => Number(tx.jarsGiven || 0) > 0 || Number(tx.jarsReturned || 0) > 0)
+    .slice(0, 10)
+    .map((tx) => ({
+      date: tx.date || resolveTxIso(tx) || "",
+      jarsGiven: Number(tx.jarsGiven || 0),
+      jarsReturned: Number(tx.jarsReturned || 0),
+      note: tx.note || "",
+    }));
+  return {
+    customerId: cust.id,
+    customerName: cust.name,
+    totalJarsDelivered: s.totalJarsDelivered,
+    emptyJarsReturned: s.emptyJarsReturned,
+    pendingEmptyJars: s.pendingEmptyJars,
+    jarTxs,
+  };
+}
+
+export function get_monthly_business_summary(data) {
+  return toolGetFinancialSummary(data, { range: "month" });
+}
+
+export function get_verified_expenses(data, { startIso = null, endIso = null } = {}) {
+  const list = (data.expenses || []).filter((e) => {
+    const iso = String(e.date || "");
+    if (startIso && iso < startIso) return false;
+    if (endIso && iso > endIso) return false;
+    return true;
+  });
+  return {
+    available: list.length > 0,
+    count: list.length,
+    total: list.reduce((s, e) => s + Math.max(0, Number(e.amount || 0)), 0),
+    expenses: list.slice(0, 20),
+  };
+}
+
+export function get_business_profit_summary(data, { range = "month" } = {}) {
+  return toolGetFinancialSummary(data, { range });
 }
 
 export const ORDER_STATUS_LIST = [

@@ -1,4 +1,5 @@
 import { verifyAdminRequest } from "../_auth";
+import { reasonBusinessQuery } from "./agent";
 import {
   fetchAuthorizedFirebaseSnapshot,
   saveVerifiedExpenseToFirebase,
@@ -506,7 +507,9 @@ async function loadAuthorizedContext(request, body = null) {
   if (!session.valid) {
     return { error: Response.json({ ok: false, error: "Unauthorized" }, { status: 401 }) };
   }
+  const dbStart = Date.now();
   const snap = await fetchAuthorizedFirebaseSnapshot();
+  const dbLatencyMs = Date.now() - dbStart;
   if (!snap.ok) {
     return { error: Response.json({ ok: false, error: `Firebase error: ${snap.error}` }, { status: 502 }) };
   }
@@ -521,7 +524,7 @@ async function loadAuthorizedContext(request, body = null) {
       dispatches: Array.isArray(body?.fallbackDispatches) ? body.fallbackDispatches : snap.dispatches,
     };
   }
-  return { data };
+  return { data, dbLatencyMs, cacheHit: Boolean(snap.cacheHit) };
 }
 
 export async function GET(request) {
@@ -567,7 +570,8 @@ export async function POST(request) {
     return Response.json({ ok: false, error: "Invalid JSON request body" }, { status: 400 });
   }
 
-  const { data, error } = await loadAuthorizedContext(request, body);
+  const totalStart = Date.now();
+  const { data, dbLatencyMs, cacheHit, error } = await loadAuthorizedContext(request, body);
   if (error) return error;
 
   const action = String(body?.action || "ask");
@@ -619,26 +623,22 @@ export async function POST(request) {
     return Response.json({ ok: false, error: "Query must be between 1 and 600 characters." }, { status: 400 });
   }
 
-  const history = Array.isArray(body?.history) ? body.history : [];
-  const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || "").trim();
+  const context = body?.context && typeof body.context === "object" ? body.context : {};
+  const reasonStart = Date.now();
+  const reasoned = reasonBusinessQuery(query, data, context);
+  const reasoningLatencyMs = Date.now() - reasonStart;
+  const totalLatencyMs = Date.now() - totalStart;
 
-  if (apiKey) {
-    try {
-      const aiResult = await callGeminiWithTools({ query, history, data, apiKey });
-      return Response.json({ ok: true, ...aiResult });
-    } catch (err) {
-      const fallback = runStructuredAnalystFallback(query, data);
-      return Response.json({
-        ok: true,
-        ...fallback,
-        disclosures: [
-          `AI provider fallback triggered (${err?.message || "network error"}) — answered with deterministic server analytics.`,
-          ...(fallback.disclosures || []),
-        ],
-      });
-    }
-  }
-
-  const result = runStructuredAnalystFallback(query, data);
-  return Response.json({ ok: true, ...result });
+  return Response.json({
+    ok: true,
+    ...reasoned.response,
+    nextContext: reasoned.nextContext,
+    telemetry: {
+      dbLatencyMs,
+      reasoningLatencyMs,
+      totalLatencyMs,
+      cacheHit,
+      dataUpdatedAt: data.updatedAt || null,
+    },
+  });
 }

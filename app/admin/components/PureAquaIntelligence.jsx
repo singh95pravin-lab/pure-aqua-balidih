@@ -46,6 +46,7 @@ export default function PureAquaIntelligence({
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState("");
   const [analyses, setAnalyses] = useState([]);
+  const [aiContext, setAiContext] = useState({});
   const [voiceReplyOn, setVoiceReplyOn] = useState(true);
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -111,7 +112,7 @@ export default function PureAquaIntelligence({
     }
   }, [focusAskTick]);
 
-  const handleAsk = useCallback(async (promptText) => {
+  const handleAsk = useCallback(async (promptText, overrideContext = null) => {
     const q = String(promptText ?? query).trim();
     if (!q || asking) return;
     setAsking(true);
@@ -135,6 +136,7 @@ export default function PureAquaIntelligence({
           action: "ask",
           query: q,
           history,
+          context: overrideContext || aiContext,
           fallbackCustomers: customers,
           fallbackDispatches: dispatches,
         }),
@@ -145,6 +147,7 @@ export default function PureAquaIntelligence({
       } else {
         // Show only the latest answer so previous question clears cleanly
         setAnalyses([{ id: Date.now(), query: q, result: json }]);
+        if (json?.nextContext) setAiContext(json.nextContext);
         setQuery("");
         if (voiceReplyOn && json?.replyText && typeof window !== "undefined" && "speechSynthesis" in window) {
           try {
@@ -165,7 +168,7 @@ export default function PureAquaIntelligence({
     } finally {
       setAsking(false);
     }
-  }, [query, asking, analyses, customers, dispatches]);
+  }, [query, asking, analyses, aiContext, customers, dispatches, voiceReplyOn, voiceLang, onNavigate]);
 
   useEffect(() => {
     return () => {
@@ -677,12 +680,37 @@ export default function PureAquaIntelligence({
                         </span>
                       )}
                       <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-extrabold text-sky-800">
-                        {r.mode === "gemini_live" ? "Gemini AI" : "Server Analytics"}
+                        {r.mode === "gemini_live" ? "Gemini AI" : r.mode === "agent_reasoning" ? "AI Agent" : "Server Analytics"}
                       </span>
+                      {r.telemetry && (
+                        <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500">
+                          DB {r.telemetry.dbLatencyMs}ms{r.telemetry.cacheHit ? " (cached)" : ""} · Total {r.telemetry.totalLatencyMs}ms
+                        </span>
+                      )}
                     </div>
                   </div>
 
                   <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-800">{r.replyText}</p>
+
+                  {Array.isArray(r.ambiguousCustomers) && r.ambiguousCustomers.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {r.ambiguousCustomers.map((cand) => (
+                        <button
+                          key={cand.id}
+                          type="button"
+                          onClick={() =>
+                            handleAsk(aiContext?.pendingQuery || item.query, {
+                              activeCustomerId: cand.id,
+                              activeCustomerName: cand.name,
+                            })
+                          }
+                          className="rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-xs font-extrabold text-sky-900 hover:bg-sky-50"
+                        >
+                          {cand.name} (+91 {cand.phone})
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   {Array.isArray(r.metrics) && r.metrics.length > 0 && (
                     <div className="mt-4 grid gap-2.5 sm:grid-cols-2">

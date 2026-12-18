@@ -338,11 +338,15 @@ export default function PureAquaIntelligence({
 
         rec.onend = () => {
           if (listeningRef.current) {
-            try {
-              startRec();
-            } catch {
-              // Ignore restart error
-            }
+            window.setTimeout(() => {
+              if (listeningRef.current) {
+                try {
+                  startRec();
+                } catch {
+                  // Ignore restart error
+                }
+              }
+            }, 180);
           }
         };
 

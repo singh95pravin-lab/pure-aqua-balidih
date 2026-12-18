@@ -1467,6 +1467,81 @@
     return 0;
   }
 
+  function extractVoiceOrderDetails(rawText) {
+    const text = String(rawText || '').trim();
+    const ascii = toAsciiDigits(text);
+    const lower = ascii.toLowerCase();
+    const cfg = getSiteConfig();
+
+    const qty = extractJarQuantity(text);
+
+    // Extract 10-digit Indian phone if spoken
+    let phone = '';
+    const phoneMatch = ascii.match(/(?:\+?91[\s-]?)?([6-9]\d{9})/);
+    if (phoneMatch) phone = phoneMatch[1];
+
+    // Extract customer name (Hindi / Hinglish / English)
+    let customerName = '';
+    const namePatterns = [
+      /(?:मेरा नाम|नाम)\s+([^\s,।.!?]+(?:\s+[^\s,।.!?]+)?)(?:\s+(?:है|हूं|हूँ)|$|[,।.!?])/i,
+      /(?:mera naam|naam|my name is|i am|this is)\s+([a-z\u0900-\u097F]+(?:\s+[a-z\u0900-\u097F]+)?)(?:\s+(?:hai|hu|hoon|bol|speaking|se|from)|$|[,।.!?])/i,
+      /^([a-z\u0900-\u097F]+(?:\s+[a-z\u0900-\u097F]+)?)\s+(?:bol raha|bol rahi|बोल रहा|बोल रही)/i,
+    ];
+    for (let i = 0; i < namePatterns.length; i += 1) {
+      const m = text.match(namePatterns[i]);
+      if (m && m[1]) {
+        const candidate = m[1].trim();
+        if (candidate.length >= 2 && !/^(jar|jars|pani|paani|cash|upi|online|दो|एक)$/i.test(candidate)) {
+          customerName = candidate;
+          break;
+        }
+      }
+    }
+
+    // Extract payment mode
+    let paymentMode = '';
+    if (/\b(?:cash|नकद)\b|कैश/i.test(text)) {
+      paymentMode = 'Cash';
+    } else if (/\b(?:upi|phonepe|gpay|paytm|online|qr)\b|ऑनलाइन|यूपीआई/i.test(text)) {
+      paymentMode = 'UPI / Online';
+    }
+
+    // Extract delivery area from configured deliveryAreas or common Balidih landmarks
+    let area = '';
+    const areas = Array.isArray(cfg.deliveryAreas) ? cfg.deliveryAreas : [];
+    for (let i = 0; i < areas.length; i += 1) {
+      const a = String(areas[i] || '').trim();
+      if (!a) continue;
+      const firstWord = a.toLowerCase().split(/[\s/]+/)[0];
+      if (lower.includes(a.toLowerCase()) || (firstWord.length >= 4 && lower.includes(firstWord))) {
+        area = a;
+        break;
+      }
+    }
+    if (!area) {
+      const areaHints = [
+        ['balidih', 'Balidih Basti'],
+        ['बालीडीह', 'Balidih Basti'],
+        ['main road', 'Main Road'],
+        ['railway', 'Railway Colony'],
+        ['रेलवे', 'Railway Colony'],
+        ['station', 'Station Road'],
+        ['kurmidih', 'Kurmidih / Gorabali'],
+        ['gorabali', 'Kurmidih / Gorabali'],
+        ['biada', 'BIADA Industrial Area'],
+        ['kundori', 'Kundori / Sector Border'],
+      ];
+      for (let i = 0; i < areaHints.length; i += 1) {
+        if (lower.includes(areaHints[i][0])) {
+          area = areaHints[i][1];
+          break;
+        }
+      }
+    }
+
+    return { qty, customerName, area, paymentMode, phone };
+  }
+
   function handleOrderSubmit() {
     if (document.getElementById('websiteTrap').value.trim()) return;
 
@@ -2458,6 +2533,81 @@
     return 0;
   }
 
+  function extractVoiceOrderDetails(rawText) {
+    const text = String(rawText || '').trim();
+    const ascii = toAsciiDigits(text);
+    const lower = ascii.toLowerCase();
+    const cfg = getSiteConfig();
+
+    const qty = extractJarQuantity(text);
+
+    // Extract 10-digit Indian phone if spoken
+    let phone = '';
+    const phoneMatch = ascii.match(/(?:\+?91[\s-]?)?([6-9]\d{9})/);
+    if (phoneMatch) phone = phoneMatch[1];
+
+    // Extract customer name (Hindi / Hinglish / English)
+    let customerName = '';
+    const namePatterns = [
+      /(?:मेरा नाम|नाम)\s+([^\s,।.!?]+(?:\s+[^\s,।.!?]+)?)(?:\s+(?:है|हूं|हूँ)|$|[,।.!?])/i,
+      /(?:mera naam|naam|my name is|i am|this is)\s+([a-z\u0900-\u097F]+(?:\s+[a-z\u0900-\u097F]+)?)(?:\s+(?:hai|hu|hoon|bol|speaking|se|from)|$|[,।.!?])/i,
+      /^([a-z\u0900-\u097F]+(?:\s+[a-z\u0900-\u097F]+)?)\s+(?:bol raha|bol rahi|बोल रहा|बोल रही)/i,
+    ];
+    for (let i = 0; i < namePatterns.length; i += 1) {
+      const m = text.match(namePatterns[i]);
+      if (m && m[1]) {
+        const candidate = m[1].trim();
+        if (candidate.length >= 2 && !/^(jar|jars|pani|paani|cash|upi|online|दो|एक)$/i.test(candidate)) {
+          customerName = candidate;
+          break;
+        }
+      }
+    }
+
+    // Extract payment mode
+    let paymentMode = '';
+    if (/\b(?:cash|नकद)\b|कैश/i.test(text)) {
+      paymentMode = 'Cash';
+    } else if (/\b(?:upi|phonepe|gpay|paytm|online|qr)\b|ऑनलाइन|यूपीआई/i.test(text)) {
+      paymentMode = 'UPI / Online';
+    }
+
+    // Extract delivery area from configured deliveryAreas or common Balidih landmarks
+    let area = '';
+    const areas = Array.isArray(cfg.deliveryAreas) ? cfg.deliveryAreas : [];
+    for (let i = 0; i < areas.length; i += 1) {
+      const a = String(areas[i] || '').trim();
+      if (!a) continue;
+      const firstWord = a.toLowerCase().split(/[\s/]+/)[0];
+      if (lower.includes(a.toLowerCase()) || (firstWord.length >= 4 && lower.includes(firstWord))) {
+        area = a;
+        break;
+      }
+    }
+    if (!area) {
+      const areaHints = [
+        ['balidih', 'Balidih Basti'],
+        ['बालीडीह', 'Balidih Basti'],
+        ['main road', 'Main Road'],
+        ['railway', 'Railway Colony'],
+        ['रेलवे', 'Railway Colony'],
+        ['station', 'Station Road'],
+        ['kurmidih', 'Kurmidih / Gorabali'],
+        ['gorabali', 'Kurmidih / Gorabali'],
+        ['biada', 'BIADA Industrial Area'],
+        ['kundori', 'Kundori / Sector Border'],
+      ];
+      for (let i = 0; i < areaHints.length; i += 1) {
+        if (lower.includes(areaHints[i][0])) {
+          area = areaHints[i][1];
+          break;
+        }
+      }
+    }
+
+    return { qty, customerName, area, paymentMode, phone };
+  }
+
   function bindVoiceOrderModal() {
     const backdrop = document.getElementById('voiceOrderBackdrop');
     const modal = document.getElementById('voiceOrderModal');
@@ -2499,9 +2649,13 @@
 
     let voiceLang = 'hi-IN';
     let activeRecognition = null;
+    let activeMediaRecorder = null;
+    let activeMediaStream = null;
+    let recordedChunks = [];
+    let recordedMime = 'audio/webm';
     let recognitionSeq = 0;
     let sessionManualStop = false;
-    let sessionHadError = false;
+    let sessionHadFatalError = false;
     let finalTranscript = '';
     let latestInterim = '';
 
@@ -2519,13 +2673,18 @@
 
     function buildVoiceWaHref(spokenText) {
       const cfg = getSiteConfig();
-      const qty = extractJarQuantity(spokenText);
+      const details = extractVoiceOrderDetails(spokenText);
+      const qty = details.qty;
       const cleanOrder = String(spokenText || '').trim();
       const lines = [
         `Namaste ${cfg.ownerName} ji!`,
         `Mera *Voice Order (${cfg.brandTitle} Balidih)*:`,
-        cleanOrder ? `"${cleanOrder}"` : 'Mujhe 20L RO Water Jar order karna hai.',
+        details.customerName ? `*Name:* ${details.customerName}` : '',
+        details.phone ? `*Phone:* ${details.phone}` : '',
         qty > 0 ? `*Jars:* ${qty} Jar(s) (Est. ₹${(qty * cfg.homeDeliveryRate).toLocaleString('en-IN')})` : '',
+        details.area ? `*Area:* ${details.area}` : '',
+        details.paymentMode ? `*Payment:* ${details.paymentMode}` : '',
+        cleanOrder ? `*Spoken Details:* "${cleanOrder}"` : 'Mujhe 20L RO Water Jar order karna hai.',
         `Kripya confirm karein.`
       ].filter(Boolean);
       return `https://wa.me/91${cfg.phone}?text=${encodeURIComponent(lines.join('\n'))}`;
@@ -2534,16 +2693,25 @@
     function syncTranscriptHelpers() {
       if (!transcriptInput) return;
       const currentText = transcriptInput.value.trim();
-      const qty = extractJarQuantity(currentText);
+      const details = extractVoiceOrderDetails(currentText);
+      const qty = details.qty;
       const cfg = getSiteConfig();
 
       if (jarHighlight && jarHighlightText) {
+        const badges = [];
         if (qty > 0) {
           const est = qty * (qty >= cfg.bulkDiscountMinJars && cfg.bulkDiscountPercent > 0
             ? Math.round(cfg.homeDeliveryRate * (1 - cfg.bulkDiscountPercent / 100))
             : cfg.homeDeliveryRate);
+          badges.push(`💧 ${qty} Jar${qty > 1 ? 's' : ''} (Est. ₹${est.toLocaleString('en-IN')})`);
+        }
+        if (details.customerName) badges.push(`👤 ${details.customerName}`);
+        if (details.area) badges.push(`📍 ${details.area}`);
+        if (details.paymentMode) badges.push(`💳 ${details.paymentMode}`);
+
+        if (badges.length > 0) {
           jarHighlight.hidden = false;
-          jarHighlightText.textContent = `💧 ${qty} Jar${qty > 1 ? 's' : ''} detected • Est. ₹${est.toLocaleString('en-IN')}`;
+          jarHighlightText.textContent = badges.join(' • ');
         } else {
           jarHighlight.hidden = true;
         }
@@ -2591,20 +2759,37 @@
       setVoiceView('error');
     }
 
+    function stopMediaCapture() {
+      if (activeMediaRecorder && activeMediaRecorder.state !== 'inactive') {
+        try {
+          activeMediaRecorder.stop();
+        } catch (_) {
+          // Ignore stop error
+        }
+      }
+      if (activeMediaStream) {
+        activeMediaStream.getTracks().forEach((t) => t.stop());
+        activeMediaStream = null;
+      }
+    }
+
     function abortActiveRecognition() {
       recognitionSeq += 1;
-      if (!activeRecognition) return;
-      const toStop = activeRecognition;
-      activeRecognition = null;
-      try {
-        toStop.abort();
-      } catch (_) {
-        // Ignore abort cleanup error
+      if (activeRecognition) {
+        const toStop = activeRecognition;
+        activeRecognition = null;
+        try {
+          toStop.abort();
+        } catch (_) {
+          // Ignore abort cleanup error
+        }
       }
+      stopMediaCapture();
     }
 
     function openVoiceModal() {
       const SpeechCtor = getSpeechCtor();
+      const hasMedia = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
       const secureOk = isLocalOrHttps();
       const cfg = getSiteConfig();
       const waFallback = `https://wa.me/91${cfg.phone}?text=${encodeURIComponent(
@@ -2618,7 +2803,7 @@
       modal.hidden = false;
       document.body.style.overflow = 'hidden';
 
-      if (!SpeechCtor) {
+      if (!SpeechCtor && !hasMedia) {
         if (unsupportedTitle) unsupportedTitle.textContent = 'Direct WhatsApp se Voice Order Bhejein';
         if (unsupportedDesc) {
           unsupportedDesc.textContent =
@@ -2642,6 +2827,7 @@
     }
 
     function closeVoiceModal() {
+      sessionManualStop = true;
       abortActiveRecognition();
       modal.hidden = true;
       backdrop.hidden = true;
@@ -2649,9 +2835,28 @@
     }
     closeVoiceOrderModalFn = closeVoiceModal;
 
-    function startListening() {
+    async function transcribeFallbackAudio(chunks, mime) {
+      if (!chunks || chunks.length === 0) return '';
+      try {
+        const blob = new Blob(chunks, { type: mime || 'audio/webm' });
+        if (blob.size < 400) return '';
+        const fd = new FormData();
+        fd.append('audio', blob, 'customer-order.webm');
+        const res = await fetch('/api/voice-transcribe', { method: 'POST', body: fd });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json && json.ok && json.transcript) {
+          return String(json.transcript).trim();
+        }
+      } catch (_) {
+        // Ignore network error
+      }
+      return '';
+    }
+
+    async function startListening() {
       const SpeechCtor = getSpeechCtor();
-      if (!SpeechCtor) {
+      const hasMedia = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+      if (!SpeechCtor && !hasMedia) {
         setVoiceView('unsupported');
         return;
       }
@@ -2662,110 +2867,169 @@
 
       abortActiveRecognition();
 
-      let recognition;
-      try {
-        recognition = new SpeechCtor();
-      } catch (_) {
-        setVoiceView('unsupported');
-        return;
-      }
-
-      recognition.lang = voiceLang;
-      recognition.interimResults = true;
-      recognition.continuous = false;
-      recognition.maxAlternatives = 1;
-
       const mySeq = ++recognitionSeq;
       sessionManualStop = false;
-      sessionHadError = false;
+      sessionHadFatalError = false;
       finalTranscript = '';
       latestInterim = '';
-      activeRecognition = recognition;
+      recordedChunks = [];
 
-      if (livePreview) livePreview.textContent = 'Aapki aawaz sunte hi yahan likha jayega...';
+      if (livePreview) livePreview.textContent = 'Sun raha hoon... boliye (jab tak Stop nahi dabayenge mic chalta rahega)';
       setVoiceView('listening');
 
-      recognition.onresult = (event) => {
-        if (mySeq !== recognitionSeq) return;
-        let interim = '';
-        let builtFinal = '';
-        for (let i = 0; i < event.results.length; i += 1) {
-          const piece = event.results[i][0] ? event.results[i][0].transcript : '';
-          if (event.results[i].isFinal) {
-            builtFinal += (builtFinal ? ' ' : '') + piece;
-          } else {
-            interim += (interim ? ' ' : '') + piece;
+      // 1. Start MediaRecorder in parallel so even if Google Speech is blocked on mobile, audio is captured
+      if (hasMedia && typeof MediaRecorder !== 'undefined') {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if (mySeq !== recognitionSeq) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          activeMediaStream = stream;
+          const recorder = new MediaRecorder(stream);
+          recordedMime = recorder.mimeType || 'audio/webm';
+          recorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+          };
+          recorder.start(250);
+          activeMediaRecorder = recorder;
+        } catch (err) {
+          if (!SpeechCtor) {
+            showVoiceError('Mic permission allow karein browser settings se.');
+            return;
           }
         }
-        finalTranscript = builtFinal.trim();
-        latestInterim = interim.trim();
-        const combined = [finalTranscript, latestInterim].filter(Boolean).join(' ').trim();
-        if (livePreview) {
-          livePreview.textContent = combined || 'Sun raha hoon... boliye';
-        }
-      };
+      }
 
-      recognition.onerror = (event) => {
-        if (mySeq !== recognitionSeq) return;
-        const code = event && event.error ? event.error : '';
-        if (code === 'aborted' && sessionManualStop) return;
-        sessionHadError = true;
-        activeRecognition = null;
+      // 2. Start continuous SpeechRecognition with auto-restart across 10s silence pauses
+      if (SpeechCtor) {
+        const launchRecognition = () => {
+          if (mySeq !== recognitionSeq || sessionManualStop || sessionHadFatalError) return;
+          let recognition;
+          try {
+            recognition = new SpeechCtor();
+          } catch (_) {
+            return;
+          }
 
-        if (code === 'not-allowed' || code === 'service-not-allowed') {
-          showVoiceError('Mic permission allow karein browser settings se.');
-        } else if (code === 'no-speech') {
-          showVoiceError('Koi aawaz nahi sunayi di. Mic ke paas thoda saaf dobara bolein.');
-        } else if (code === 'audio-capture') {
-          showVoiceError('Microphone device nahi mila ya kisi aur app mein busy hai.');
-        } else if (code === 'network') {
-          showVoiceError('Internet / speech service network error aaya. Connection check karke dobara bolein.');
-        } else {
-          showVoiceError('Aawaz record nahi ho paayi — kripya dobara koshish karein.');
-        }
-      };
+          recognition.lang = voiceLang;
+          recognition.interimResults = true;
+          recognition.continuous = true;
+          recognition.maxAlternatives = 1;
+          activeRecognition = recognition;
+          let segmentFinal = '';
 
-      recognition.onend = () => {
-        if (mySeq !== recognitionSeq) return;
-        activeRecognition = null;
-        if (sessionHadError) return;
+          recognition.onresult = (event) => {
+            if (mySeq !== recognitionSeq) return;
+            let interim = '';
+            let built = '';
+            for (let i = 0; i < event.results.length; i += 1) {
+              const piece = event.results[i][0] ? event.results[i][0].transcript : '';
+              if (event.results[i].isFinal) {
+                built += (built ? ' ' : '') + piece;
+              } else {
+                interim += (interim ? ' ' : '') + piece;
+              }
+            }
+            segmentFinal = built.trim();
+            latestInterim = interim.trim();
+            const combined = [finalTranscript, segmentFinal, latestInterim].filter(Boolean).join(' ').trim();
+            if (livePreview) {
+              livePreview.textContent = combined || 'Sun raha hoon... boliye';
+            }
+          };
 
-        const combined = [finalTranscript, latestInterim].filter(Boolean).join(' ').trim();
-        if (combined) {
-          if (transcriptInput) transcriptInput.value = combined;
-          syncTranscriptHelpers();
-          setVoiceView('result');
-        } else {
-          showVoiceError('Koi aawaz nahi sunayi di. Mic ke paas thoda saaf dobara bolein.');
-        }
-      };
+          recognition.onerror = (event) => {
+            if (mySeq !== recognitionSeq) return;
+            const code = event && event.error ? event.error : '';
+            if (code === 'aborted' && sessionManualStop) return;
+            // Ignore no-speech timeout so mic stays ON until user clicks Stop
+            if (code === 'no-speech') return;
+            // If Google Speech Service is blocked or network fails on phone, keep MediaRecorder running!
+            if ((code === 'service-not-allowed' || code === 'network') && activeMediaRecorder) {
+              if (livePreview) {
+                livePreview.textContent = 'Recording audio... apna order bolein aur jab ho jaye toh Stop dabayein.';
+              }
+              return;
+            }
+            if (code === 'not-allowed') {
+              sessionHadFatalError = true;
+              abortActiveRecognition();
+              showVoiceError('Mic permission allow karein browser settings se.');
+            }
+          };
 
-      try {
-        recognition.start();
-      } catch (_) {
-        activeRecognition = null;
-        showVoiceError('Mic start nahi ho paaya — kripya browser permission check karke Retry karein.');
+          recognition.onend = () => {
+            if (mySeq !== recognitionSeq) return;
+            if (segmentFinal) {
+              finalTranscript = [finalTranscript, segmentFinal].filter(Boolean).join(' ').trim();
+              segmentFinal = '';
+            }
+            activeRecognition = null;
+            if (!sessionManualStop && !sessionHadFatalError) {
+              window.setTimeout(() => {
+                if (mySeq === recognitionSeq && !sessionManualStop && !sessionHadFatalError) {
+                  launchRecognition();
+                }
+              }, 180);
+            }
+          };
+
+          try {
+            recognition.start();
+          } catch (_) {
+            activeRecognition = null;
+          }
+        };
+
+        launchRecognition();
       }
     }
 
-    function stopListening() {
-      if (!activeRecognition) {
-        setVoiceView('idle');
-        return;
-      }
+    async function stopListening() {
       sessionManualStop = true;
-      try {
-        activeRecognition.stop();
-      } catch (_) {
-        const combined = [finalTranscript, latestInterim].filter(Boolean).join(' ').trim();
-        if (combined && transcriptInput) {
-          transcriptInput.value = combined;
-          syncTranscriptHelpers();
-          setVoiceView('result');
-        } else {
-          showVoiceError('Koi aawaz nahi sunayi di. Dobara bolein.');
+      if (activeRecognition) {
+        try {
+          activeRecognition.stop();
+        } catch (_) {
+          // Ignore
         }
+        activeRecognition = null;
       }
+
+      const chunksCopy = recordedChunks.slice();
+      const mimeCopy = recordedMime;
+      if (activeMediaRecorder && activeMediaRecorder.state !== 'inactive') {
+        await new Promise((resolve) => {
+          const rec = activeMediaRecorder;
+          const prevStop = rec.onstop;
+          rec.onstop = () => {
+            if (typeof prevStop === 'function') prevStop();
+            resolve();
+          };
+          try {
+            rec.stop();
+          } catch (_) {
+            resolve();
+          }
+        });
+      }
+      if (activeMediaStream) {
+        activeMediaStream.getTracks().forEach((t) => t.stop());
+        activeMediaStream = null;
+      }
+
+      let combined = [finalTranscript, latestInterim].filter(Boolean).join(' ').trim();
+      if (!combined && recordedChunks.length > 0) {
+        if (livePreview) livePreview.textContent = 'Aawaz samajh raha hoon...';
+        combined = await transcribeFallbackAudio(recordedChunks.length ? recordedChunks : chunksCopy, mimeCopy);
+      }
+
+      if (transcriptInput) {
+        transcriptInput.value = combined;
+      }
+      syncTranscriptHelpers();
+      setVoiceView('result');
     }
 
     function switchVoiceLanguage(nextLang) {
@@ -2796,20 +3060,41 @@
 
     if (fillFormBtn) {
       fillFormBtn.addEventListener('click', () => {
-        const qty = extractJarQuantity(transcriptInput ? transcriptInput.value : '');
+        const details = extractVoiceOrderDetails(transcriptInput ? transcriptInput.value : '');
+        const qty = details.qty;
         if (qty > 0 && jarQtyInput) {
           if (qty >= 20 && orderMode !== 'bulk') setOrderMode('bulk');
           else if (qty < 20 && orderMode !== 'delivery') setOrderMode('delivery');
           jarQtyInput.value = String(Math.min(1000, qty));
           updateOrderPricing();
         }
+        const nameField = document.getElementById('customerName');
+        const phoneField = document.getElementById('customerPhone');
+        const addressField = document.getElementById('customerAddress');
+        const landmarkField = document.getElementById('customerLandmark');
+        if (details.customerName && nameField) nameField.value = details.customerName;
+        if (details.phone && phoneField) phoneField.value = details.phone;
+        if (details.area && addressField) {
+          const matchedOpt = Array.from(addressField.options || []).find((o) =>
+            o.value.toLowerCase().includes(details.area.toLowerCase())
+          );
+          if (matchedOpt) addressField.value = matchedOpt.value;
+        }
+        if (details.paymentMode && landmarkField && !landmarkField.value.trim()) {
+          landmarkField.value = `Payment: ${details.paymentMode}`;
+        }
         closeVoiceModal();
         const orderSection = document.getElementById('order');
         if (orderSection) orderSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const summaryParts = [];
+        if (details.customerName) summaryParts.push(details.customerName);
+        if (qty > 0) summaryParts.push(`${qty} Jar`);
+        if (details.area) summaryParts.push(details.area);
+        if (details.paymentMode) summaryParts.push(details.paymentMode);
         showFeedback(
           orderFeedback,
-          qty > 0
-            ? `🎤 Voice Order se ${qty} Jar form mein bhar diye gaye hain! Naam & number daalkar submit karein.`
+          summaryParts.length > 0
+            ? `🎤 Voice Order se (${summaryParts.join(' • ')}) form mein bhar diya gaya hai! Verify karke submit karein.`
             : '🎤 Form khul gaya hai — apni details verify karein.'
         );
       });

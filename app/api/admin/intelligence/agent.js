@@ -295,10 +295,11 @@ export function reasonBusinessQuery(query, data, context = {}) {
 
     // 3. Latest customer payment ("Pravin ne last kitna paisa diya aur kab diya?", "last payment method?")
     if (
-      (lower.includes("last") || lower.includes("latest") || lower.includes("kab") || lower.includes("method")) &&
+      (lower.includes("last") || lower.includes("latest") || lower.includes("kab") || lower.includes("method") || lower.includes("aakhiri") || lower.includes("akhiri")) &&
       (lower.includes("payment") || lower.includes("paisa") || lower.includes("diya") || lower.includes("paid") || lower.includes("pay") || lower.includes("method"))
     ) {
       const latest = get_latest_customer_payment(data, { customerId: cust.id });
+      const out = get_customer_outstanding(data, { customerId: cust.id });
       const p = latest?.latestPayment;
       if (!p) {
         return {
@@ -306,8 +307,10 @@ export function reasonBusinessQuery(query, data, context = {}) {
             mode: "agent_reasoning",
             headline: `${cust.name} — Latest Payment`,
             dateRange: "All Recorded Payments",
-            replyText: `${cust.name} ki abhi tak koi payment transaction record nahi hai.`,
-            metrics: [],
+            replyText: `${cust.name} ki abhi tak koi payment transaction record nahi hai. Abhi pending balance: ${money(out?.outstandingDue || 0)}.`,
+            metrics: [
+              { label: "Pending Balance", value: money(out?.outstandingDue || 0), sub: "Current due" },
+            ],
             explanation: "Checked all payment transactions for this customer; 0 payment records found.",
             disclosures,
             recommendations: [],
@@ -320,17 +323,21 @@ export function reasonBusinessQuery(query, data, context = {}) {
       if (!p.hasTimestamp) {
         disclosures.push("Payment timestamp/date was missing on this legacy entry.");
       }
+      const pendingDue = out?.outstandingDue ?? 0;
       return {
         response: {
           mode: "agent_reasoning",
           headline: `${cust.name} — Latest Payment`,
           dateRange: p.date,
-          replyText: `${cust.name} ne ${money(p.amount)} ${p.mode} payment kiya tha.\nDate: ${p.date}\nPayment method: ${p.mode}\nYeh uski latest recorded payment hai.`,
+          replyText: `${cust.name} ne आखिरी payment ${money(p.amount)} (${p.mode}) kiya tha.\nDate: ${p.date}\nPayment method: ${p.mode}\nAbhi pending balance: ${
+            pendingDue > 0 ? money(pendingDue) : "₹0 (Settled)"
+          } hai.`,
           metrics: [
             { label: "Latest Payment", value: money(p.amount), sub: p.mode },
             { label: "Date / Time", value: p.date, sub: p.note || "Verified entry" },
+            { label: "Pending Balance", value: money(pendingDue), sub: pendingDue > 0 ? "Remaining due" : "Settled" },
           ],
-          explanation: "Sorted all verified payment entries for this customer newest-first by timestamp and selected the latest entry.",
+          explanation: "Sorted all verified payment/credit entries newest-first by timestamp and included current outstanding (Total Billed − Total Paid).",
           disclosures,
           recommendations: [],
           followUpDrafts: [],

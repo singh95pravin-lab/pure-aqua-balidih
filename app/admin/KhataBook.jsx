@@ -789,6 +789,12 @@ export default function KhataBook({
         } else if (tx.type === "payment") {
           paidAmount += amt;
           paymentCount += 1;
+        } else if (tx.type === "adjustment") {
+          if (tx.adjustmentDirection === "credit") {
+            paidAmount += amt;
+          } else {
+            saleAmount += amt;
+          }
         }
         jarsGiven += Number(tx.jarsGiven || 0);
         jarsReturned += Number(tx.jarsReturned || 0);
@@ -907,6 +913,7 @@ export default function KhataBook({
       note: `[Authorized] ${reason}`,
       date: nowStamp(),
       isoDate: todayIso(),
+      createdAtIso: new Date().toISOString(),
     };
 
     setCustomers((prev) =>
@@ -938,6 +945,7 @@ export default function KhataBook({
       reversesTxId: tx.id,
       date: nowStamp(),
       isoDate: todayIso(),
+      createdAtIso: new Date().toISOString(),
     };
 
     setCustomers((prev) =>
@@ -1121,6 +1129,7 @@ export default function KhataBook({
               : `${safeGiven || 1} Jar Supply`),
           date: nowStamp(),
           isoDate: todayIso(),
+          createdAtIso: new Date().toISOString(),
         };
 
         return {
@@ -1710,12 +1719,24 @@ export default function KhataBook({
                   <div className="min-w-0">
                     <span className="font-extrabold text-slate-900">{customerName}</span>
                     <span className="ml-2 text-slate-500">
-                      • {tx.type === "payment" ? "💚 Jama" : tx.type === "bill" ? "🧾 Bill" : "♻️ Jar"} ({tx.note || tx.mode})
+                      • {tx.type === "payment" ? "💚 Jama" : tx.type === "bill" ? "🧾 Bill" : tx.type === "adjustment" ? "⚖️ Adjustment" : "♻️ Jar"} ({tx.note || tx.mode})
                     </span>
                     <span className="ml-2 text-[11px] text-slate-400">{tx.date}</span>
                   </div>
-                  <strong className={`shrink-0 ${tx.type === "payment" ? "text-emerald-700" : tx.type === "bill" ? "text-rose-600" : "text-sky-700"}`}>
-                    {tx.type === "payment" ? "−" : tx.type === "bill" ? "+" : ""}
+                  <strong
+                    className={`shrink-0 ${
+                      tx.type === "payment" || (tx.type === "adjustment" && tx.adjustmentDirection === "credit")
+                        ? "text-emerald-700"
+                        : tx.type === "bill" || (tx.type === "adjustment" && tx.adjustmentDirection !== "credit")
+                        ? "text-rose-600"
+                        : "text-sky-700"
+                    }`}
+                  >
+                    {tx.type === "payment" || (tx.type === "adjustment" && tx.adjustmentDirection === "credit")
+                      ? "−"
+                      : tx.type === "bill" || (tx.type === "adjustment" && tx.adjustmentDirection !== "credit")
+                      ? "+"
+                      : ""}
                     {tx.amount > 0 ? money(tx.amount) : `${tx.jarsReturned || tx.jarsGiven} Jar`}
                   </strong>
                 </button>

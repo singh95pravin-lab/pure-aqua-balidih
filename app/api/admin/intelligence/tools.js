@@ -242,7 +242,7 @@ export function get_customer_payment_history(data, { customerId, mode = "all", s
   if (!cust) return null;
   const modeLower = String(mode || "all").toLowerCase();
   const payments = (cust.transactions || [])
-    .map((tx, idx) => ({ tx, sortMs: resolveTxSortMs(tx, idx), iso: resolveTxIso(tx) }))
+    .map((tx, idx) => ({ tx, idx, sortMs: resolveTxSortMs(tx, idx), iso: resolveTxIso(tx) }))
     .filter(({ tx, iso }) => {
       if (tx.type !== "payment" && !(tx.type === "adjustment" && tx.adjustmentDirection === "credit")) return false;
       if (modeLower !== "all" && !String(tx.mode || "").toLowerCase().includes(modeLower)) return false;
@@ -250,7 +250,7 @@ export function get_customer_payment_history(data, { customerId, mode = "all", s
       if (endIso && (!iso || iso > endIso)) return false;
       return true;
     })
-    .sort((a, b) => b.sortMs - a.sortMs)
+    .sort((a, b) => b.sortMs - a.sortMs || a.idx - b.idx)
     .slice(0, limit)
     .map(({ tx, iso, sortMs }) => ({
       id: tx.id,

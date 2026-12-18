@@ -1,5 +1,8 @@
 import { logSecurityAudit, verifyOwnerRequest } from "../_auth";
+import { listCanonicalOrders } from "../../../../lib/ordersStore.js";
 import { fetchAuthorizedFirebaseSnapshot, saveAdminFieldToFirebase } from "../intelligence/tools";
+
+export const dynamic = "force-dynamic";
 
 const ALLOWED_FIELDS = new Set([
   "khataCustomersJson",
@@ -15,22 +18,28 @@ export async function GET(request) {
     return Response.json({ ok: false, error: session.error }, { status: session.status });
   }
 
-  const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
+  const [snap, ordersRes] = await Promise.all([
+    fetchAuthorizedFirebaseSnapshot({ bypassCache: true }),
+    listCanonicalOrders(),
+  ]);
   if (!snap.ok) {
     return Response.json({ ok: false, error: snap.error || "Firebase error" }, { status: 502 });
   }
 
-  return Response.json({
-    ok: true,
-    empty: snap.source === "firebase_empty",
-    khataCustomers: snap.customers,
-    archivedCustomers: snap.archivedCustomers || [],
-    dailyDispatches: snap.dispatches,
-    websiteOrders: snap.websiteOrders || [],
-    skipDeliveries: snap.skipDeliveries || [],
-    siteSettings: snap.siteSettings,
-    updatedAt: snap.updatedAt || "",
-  });
+  return Response.json(
+    {
+      ok: true,
+      empty: snap.source === "firebase_empty",
+      khataCustomers: snap.customers,
+      archivedCustomers: snap.archivedCustomers || [],
+      dailyDispatches: snap.dispatches,
+      websiteOrders: ordersRes.ok ? ordersRes.orders : snap.websiteOrders || [],
+      skipDeliveries: snap.skipDeliveries || [],
+      siteSettings: snap.siteSettings,
+      updatedAt: snap.updatedAt || "",
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }
 
 export async function PATCH(request) {

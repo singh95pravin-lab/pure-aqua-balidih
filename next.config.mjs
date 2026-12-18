@@ -25,7 +25,7 @@ const nextConfig = {
               "frame-src https://api.razorpay.com https://checkout.razorpay.com",
               "object-src 'none'",
               "base-uri 'self'",
-              "form-action 'self'",
+              "form-action 'self' https://wa.me https://api.whatsapp.com",
               "frame-ancestors 'none'",
             ].join("; "),
           },

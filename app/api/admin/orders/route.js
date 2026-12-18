@@ -1,5 +1,6 @@
 import { logSecurityAudit, verifyOwnerRequest } from "../_auth.js";
 import { getAdminFirestore } from "../../../../lib/firebaseAdmin.js";
+import { listCanonicalOrders } from "../../../../lib/ordersStore.js";
 import { syncReferralOnOrderStatus } from "../../../../lib/referrals.js";
 import {
   fetchAuthorizedFirebaseSnapshot,
@@ -7,6 +8,8 @@ import {
   ORDER_STATUS_LIST,
   saveAdminFieldToFirebase,
 } from "../intelligence/tools.js";
+
+export const dynamic = "force-dynamic";
 
 function cleanPhone10(raw) {
   let digits = String(raw || "").replace(/\D/g, "");
@@ -187,15 +190,21 @@ export async function GET(request) {
   if (!session.valid) {
     return Response.json({ ok: false, error: session.error }, { status: session.status });
   }
-  const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
-  if (!snap.ok) {
-    return Response.json({ ok: false, error: snap.error || "Firebase error" }, { status: 502 });
+  const [ordersRes, snap] = await Promise.all([
+    listCanonicalOrders(),
+    fetchAuthorizedFirebaseSnapshot({ bypassCache: true }),
+  ]);
+  if (!ordersRes.ok) {
+    return Response.json({ ok: false, error: ordersRes.error || "Firebase error" }, { status: 502 });
   }
-  return Response.json({
-    ok: true,
-    orders: snap.websiteOrders || [],
-    customers: snap.customers || [],
-  });
+  return Response.json(
+    {
+      ok: true,
+      orders: ordersRes.orders || [],
+      customers: snap.ok ? snap.customers || [] : [],
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }
 
 export async function PATCH(request) {

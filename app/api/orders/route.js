@@ -1,5 +1,8 @@
-import { fetchAuthorizedFirebaseSnapshot, saveWebsiteOrderToFirebase } from "../admin/intelligence/tools";
+import { fetchAuthorizedFirebaseSnapshot } from "../admin/intelligence/tools";
+import { listCanonicalOrders, saveCanonicalOrder } from "../../../lib/ordersStore.js";
 import { attributeReferralOnOrder, ensureReferrerProfile } from "../../../lib/referrals.js";
+
+export const dynamic = "force-dynamic";
 
 const ORDER_RATE_BUCKET = new Map();
 const ORDER_LIMIT = 20;
@@ -71,18 +74,22 @@ export async function POST(request) {
     return Response.json({ ok: false, error: "Valid customer name and 10-digit phone required." }, { status: 400 });
   }
 
-  const saved = await saveWebsiteOrderToFirebase(rawOrder);
+  const saved = await saveCanonicalOrder(rawOrder);
   if (!saved.ok) {
     return Response.json({ ok: false, error: saved.error || "Failed to save order." }, { status: 502 });
   }
 
   let referralAttribution = { attributed: false, reason: "none" };
   if (!saved.duplicate && referralCode) {
+    const [snap, ordersRes] = await Promise.all([
+      fetchAuthorizedFirebaseSnapshot({ bypassCache: true }),
+      listCanonicalOrders(),
+    ]);
     referralAttribution = await attributeReferralOnOrder({
       order: saved.order,
       referralCode,
-      customers: saved.existingSnapshot?.customers || [],
-      existingOrders: saved.existingSnapshot?.websiteOrders || [],
+      customers: snap.ok ? snap.customers : [],
+      existingOrders: ordersRes.ok ? ordersRes.orders : [],
     });
   }
 
@@ -91,13 +98,16 @@ export async function POST(request) {
     name: saved.order.customerName,
   });
 
-  return Response.json({
-    ok: true,
-    orderId: saved.order.id,
-    duplicate: Boolean(saved.duplicate),
-    order: saved.order,
-    myReferralCode: referrerProfile?.code || null,
-    shareUrl: referrerProfile?.shareUrl || null,
-    referralAttribution,
-  });
+  return Response.json(
+    {
+      ok: true,
+      orderId: saved.order.id,
+      duplicate: Boolean(saved.duplicate),
+      order: saved.order,
+      myReferralCode: referrerProfile?.code || null,
+      shareUrl: referrerProfile?.shareUrl || null,
+      referralAttribution,
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

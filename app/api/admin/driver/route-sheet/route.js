@@ -1,5 +1,8 @@
 import { verifyDriverOrOwnerRequest } from "../../_auth.js";
-import { fetchAuthorizedFirebaseSnapshot, getTodayIso } from "../../intelligence/tools.js";
+import { getIstTodayIso, listCanonicalOrders } from "../../../../../lib/ordersStore.js";
+import { fetchAuthorizedFirebaseSnapshot } from "../../intelligence/tools.js";
+
+export const dynamic = "force-dynamic";
 
 function cleanPhone10(raw) {
   let digits = String(raw || "").replace(/\D/g, "");
@@ -23,12 +26,15 @@ export async function GET(request) {
     return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
-  const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
-  if (!snap.ok) {
-    return Response.json({ ok: false, error: snap.error || "Unable to load route sheet." }, { status: 502 });
+  const [snap, ordersRes] = await Promise.all([
+    fetchAuthorizedFirebaseSnapshot({ bypassCache: true }),
+    listCanonicalOrders(),
+  ]);
+  if (!snap.ok && !ordersRes.ok) {
+    return Response.json({ ok: false, error: snap.error || ordersRes.error || "Unable to load route sheet." }, { status: 502 });
   }
 
-  const todayIso = getTodayIso();
+  const todayIso = getIstTodayIso();
   const skipMap = new Map();
   (snap.skipDeliveries || []).forEach((s) => {
     const p = cleanPhone10(s.phone);
@@ -36,8 +42,9 @@ export async function GET(request) {
   });
 
   const stops = [];
+  const activeOrders = ordersRes.ok ? ordersRes.orders : snap.websiteOrders || [];
 
-  (snap.websiteOrders || []).forEach((o) => {
+  activeOrders.forEach((o) => {
     if (!ACTIVE_ORDER_STATUSES.has(String(o.status || "New"))) return;
     const phone = cleanPhone10(o.phone);
     stops.push({
@@ -86,11 +93,14 @@ export async function GET(request) {
     stops: items,
   }));
 
-  return Response.json({
-    ok: true,
-    todayIso,
-    totalStops: stops.length,
-    skippedCount: stops.filter((s) => s.isSkippedToday).length,
-    groups,
-  });
+  return Response.json(
+    {
+      ok: true,
+      todayIso,
+      totalStops: stops.length,
+      skippedCount: stops.filter((s) => s.isSkippedToday).length,
+      groups,
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

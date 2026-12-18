@@ -1,5 +1,8 @@
-import { fetchAuthorizedFirebaseSnapshot, getOffsetIso, getTodayIso } from "../../admin/intelligence/tools.js";
+import { getOffsetIso } from "../../admin/intelligence/tools.js";
+import { getIstTodayIso, listCanonicalOrders } from "../../../../lib/ordersStore.js";
 import { getReferralSummaryForPhone } from "../../../../lib/referrals.js";
+
+export const dynamic = "force-dynamic";
 
 const TRACK_BUCKET = new Map();
 const TRACK_LIMIT = 20;
@@ -94,14 +97,14 @@ export async function POST(request) {
     );
   }
 
-  const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
-  if (!snap.ok) {
+  const ordersRes = await listCanonicalOrders();
+  if (!ordersRes.ok) {
     return Response.json({ ok: false, error: "Tracking service temporarily unavailable." }, { status: 502 });
   }
 
-  const todayIso = getTodayIso();
+  const todayIso = getIstTodayIso();
   const cutoffIso = getOffsetIso(-30);
-  const allOrders = Array.isArray(snap.websiteOrders) ? [...snap.websiteOrders] : [];
+  const allOrders = Array.isArray(ordersRes.orders) ? [...ordersRes.orders] : [];
 
   allOrders.sort((a, b) =>
     String(b.createdAtIso || b.createdAt || "").localeCompare(String(a.createdAtIso || a.createdAt || ""))
@@ -136,10 +139,13 @@ export async function POST(request) {
   const lookupPhone = isPhoneSearch ? phoneQuery : cleanPhone10(rawMatched[0]?.phone || "");
   const referralProgress = lookupPhone ? await getReferralSummaryForPhone(lookupPhone) : null;
 
-  return Response.json({
-    ok: true,
-    count: matched.length,
-    orders: matched,
-    referralProgress,
-  });
+  return Response.json(
+    {
+      ok: true,
+      count: matched.length,
+      orders: matched,
+      referralProgress,
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

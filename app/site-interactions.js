@@ -1849,8 +1849,9 @@ import {
     if (editOrderSlipBtn) editOrderSlipBtn.addEventListener('click', closeOrderSlipModal);
     if (orderSlipBackdrop) orderSlipBackdrop.addEventListener('click', closeOrderSlipModal);
     if (confirmSlipWaBtn) {
-      confirmSlipWaBtn.addEventListener('click', () => {
-        finalizeSlipOrder(null);
+      confirmSlipWaBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        finalizeSlipOrder(null, { useServerRedirect: true });
       });
     }
     if (payOnlineGatewayBtn) payOnlineGatewayBtn.addEventListener('click', startOnlinePaymentGateway);
@@ -2495,7 +2496,24 @@ import {
     }
   }
 
-  function finalizeSlipOrder(paymentResult = null) {
+  function submitServerWhatsAppRedirectForm(fields) {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '/api/orders/whatsapp-redirect';
+    form.style.display = 'none';
+    Object.entries(fields || {}).forEach(([k, v]) => {
+      if (v === undefined || v === null || v === '') return;
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = k;
+      input.value = String(v);
+      form.appendChild(input);
+    });
+    document.body.appendChild(form);
+    form.submit();
+  }
+
+  function finalizeSlipOrder(paymentResult = null, options = {}) {
     if (!pendingDraftOrder) return;
     const { order, waUrl } = pendingDraftOrder;
     const meta = order._rawMeta || {};
@@ -2573,6 +2591,26 @@ import {
     orders.unshift(order);
     saveOrders();
     spawnLiveToast(order);
+
+    if (!paymentResult && options?.useServerRedirect) {
+      submitServerWhatsAppRedirectForm({
+        id: order.id,
+        customerName: order.customerName,
+        phone: order.phone,
+        mode: order.mode,
+        modeLabel: order.modeLabel,
+        address: order.address,
+        landmark: order.landmark,
+        slot: order.slot,
+        gpsLink: order.gpsLink,
+        jars: order.jars,
+        amount: order.amount,
+        paymentMethod: order.paymentMethod,
+        referralCode: activeReferralCode || '',
+      });
+      return;
+    }
+
     sendOrderSilentlyInBackground({
       order,
       referralCode: activeReferralCode || undefined
@@ -2940,33 +2978,29 @@ import {
     }
 
     if (confirmWaBtn) {
-      confirmWaBtn.addEventListener('click', () => {
+      confirmWaBtn.addEventListener('click', (e) => {
+        e.preventDefault();
         const spoken = transcriptInput ? transcriptInput.value : '';
         const details = extractVoiceOrderDetails(spoken);
         const last = loadLastOrder();
         const phone = (custPhoneInput && custPhoneInput.value.trim()) || (last && last.phone) || '';
         const name = (custNameInput && custNameInput.value.trim()) || (last && last.name) || 'Voice Customer';
         const cfg = getSiteConfig();
-        if (phone.replace(/\D/g, '').length >= 10) {
-          const voiceOrder = {
-            id: `PA-${Date.now().toString().slice(-4)}`,
-            customerName: name,
-            phone,
-            address: details.area || (last && last.area) || 'Balidih',
-            jars: details.qty || 1,
-            amount: (details.qty || 1) * cfg.homeDeliveryRate,
-            mode: 'delivery',
-            modeLabel: 'Voice Order',
-            paymentMethod: 'Cash on Delivery',
-            orderSource: 'voice',
-            referralCode: activeReferralCode || undefined,
-          };
-          sendOrderSilentlyInBackground({
-            order: voiceOrder,
-            referralCode: activeReferralCode || undefined,
-          });
-          notifyOwnerBackend('order', voiceOrder);
-        }
+        const qty = details.qty || 1;
+        submitServerWhatsAppRedirectForm({
+          id: `PA-${Date.now().toString().slice(-4)}`,
+          customerName: name,
+          phone,
+          mode: 'delivery',
+          modeLabel: 'Voice Order',
+          address: details.area || (last && last.area) || 'Balidih',
+          jars: qty,
+          amount: qty * cfg.homeDeliveryRate,
+          paymentMethod: details.paymentMode || 'Cash on Delivery',
+          orderSource: 'voice',
+          referralCode: activeReferralCode || '',
+          waText: spoken ? `Namaste ${cfg.ownerName} ji! Voice Order: ${spoken}` : '',
+        });
       });
     }
 

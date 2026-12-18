@@ -64,6 +64,12 @@ function resolveTxIso(tx) {
   const raw = String(tx.date || "").trim();
   const isoMatch = raw.match(/(\d{4}-\d{2}-\d{2})/);
   if (isoMatch) return isoMatch[1];
+  const dmyMatch = raw.match(/(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})/);
+  if (dmyMatch) {
+    const day = dmyMatch[1].padStart(2, "0");
+    const mon = MONTH_MAP[dmyMatch[2].toLowerCase()];
+    if (mon) return `${dmyMatch[3]}-${mon}-${day}`;
+  }
   const dmMatch = raw.match(/(\d{1,2})\s+([A-Za-z]{3})/);
   if (dmMatch) {
     const day = dmMatch[1].padStart(2, "0");
@@ -615,7 +621,7 @@ export function normalizeOrderStatus(rawStatus) {
 
 export function normalizeIncomingWebsiteOrder(raw) {
   const today = getTodayIso();
-  const rawId = String(raw?.id || "").trim();
+  const rawId = String(raw?.id || "").replace(/^#+/, "").trim().toUpperCase();
   const id = rawId || `PA-${Date.now().toString().slice(-6)}`;
   const nowIso = new Date().toISOString();
   const status = normalizeOrderStatus(raw?.status);
@@ -623,6 +629,11 @@ export function normalizeIncomingWebsiteOrder(raw) {
   const jars = Math.max(1, Math.min(2000, Math.round(Number(raw?.jars || raw?._rawMeta?.jars || 1))));
   const amount = Math.max(0, Math.round(Number(raw?.amount || 0)));
   const paymentMethod = String(raw?.paymentMethod || raw?._rawMeta?.paymentMethod || "Cash on Delivery").trim();
+  const referralCode = String(raw?.referralCode || raw?.referredBy || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "")
+    .slice(0, 24);
 
   return {
     ...raw,
@@ -645,7 +656,8 @@ export function normalizeIncomingWebsiteOrder(raw) {
     createdAt: String(raw?.createdAt || nowIso),
     createdAtIso: String(raw?.createdAtIso || nowIso),
     orderSource: String(raw?.orderSource || (raw?.qrToken ? "qr_sticker" : "website")),
-    referredBy: raw?.referredBy ? String(raw.referredBy).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) : null,
+    referralCode: referralCode || null,
+    referredBy: referralCode || null,
     qrToken: raw?.qrToken ? String(raw.qrToken).slice(0, 64) : null,
     khataLinked: Boolean(raw?.khataLinked),
     khataCustomerId: raw?.khataCustomerId || null,
@@ -658,17 +670,39 @@ export function normalizeIncomingWebsiteOrder(raw) {
 }
 
 export async function saveWebsiteOrderToFirebase(rawOrder) {
-  const snap = await fetchAuthorizedFirebaseSnapshot();
+  const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
   if (!snap.ok) {
     return { ok: false, error: snap.error || "Failed to read Firebase" };
   }
   const normalized = normalizeIncomingWebsiteOrder(rawOrder);
   const existing = Array.isArray(snap.websiteOrders) ? snap.websiteOrders : [];
 
-  // Idempotent duplicate prevention by order ID
-  const already = existing.find((o) => o.id === normalized.id);
-  if (already) {
-    return { ok: true, duplicate: true, order: already };
+  // Idempotent duplicate prevention by order ID (allow payment/UTR status upgrade if already saved)
+  const existingIdx = existing.findIndex((o) => String(o.id || "").toUpperCase() === normalized.id);
+  if (existingIdx >= 0) {
+    const already = existing[existingIdx];
+    const hasPaymentUpgrade =
+      (normalized.paymentStatus === "paid_verified" ||
+        normalized.paymentStatus === "utr_submitted" ||
+        normalized.paymentStatus === "utr_pending_owner_check") &&
+      already.paymentStatus !== normalized.paymentStatus;
+    if (!hasPaymentUpgrade) {
+      return { ok: true, duplicate: true, order: already, existingSnapshot: snap };
+    }
+    const mergedOrder = {
+      ...already,
+      paymentStatus: normalized.paymentStatus,
+      paymentId: normalized.paymentId || already.paymentId,
+      utrNumber: normalized.utrNumber || already.utrNumber,
+      verifiedAt: normalized.verifiedAt || already.verifiedAt,
+    };
+    const nextList = [...existing];
+    nextList[existingIdx] = mergedOrder;
+    const saved = await saveAdminFieldToFirebase("websiteOrdersJson", nextList);
+    if (!saved.ok) {
+      return { ok: false, error: saved.error || "Failed to update order" };
+    }
+    return { ok: true, duplicate: true, updated: true, order: mergedOrder, existingSnapshot: snap };
   }
 
   const nextList = [normalized, ...existing].slice(0, 500);
@@ -676,7 +710,7 @@ export async function saveWebsiteOrderToFirebase(rawOrder) {
   if (!saved.ok) {
     return { ok: false, error: saved.error || "Failed to persist order" };
   }
-  return { ok: true, duplicate: false, order: normalized, updatedAt: saved.updatedAt };
+  return { ok: true, duplicate: false, order: normalized, updatedAt: saved.updatedAt, existingSnapshot: snap };
 }
 
 function summarizeCustomerServer(cust) {

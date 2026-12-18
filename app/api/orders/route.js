@@ -1,4 +1,5 @@
 import { fetchAuthorizedFirebaseSnapshot, saveWebsiteOrderToFirebase } from "../admin/intelligence/tools";
+import { attributeReferralOnOrder, ensureReferrerProfile } from "../../../lib/referrals.js";
 
 const ORDER_RATE_BUCKET = new Map();
 const ORDER_LIMIT = 20;
@@ -25,17 +26,29 @@ export async function POST(request) {
 
   let body;
   try {
-    body = await request.json();
+    const raw = await request.text();
+    body = JSON.parse(raw);
   } catch {
     return Response.json({ ok: false, error: "Invalid JSON payload" }, { status: 400 });
   }
 
   let rawOrder = body?.order || body?.payload || body;
+  const referralCode = String(
+    body?.referralCode || rawOrder?.referralCode || rawOrder?.referredBy || ""
+  )
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "")
+    .slice(0, 24);
+  if (referralCode) {
+    rawOrder = { ...rawOrder, referralCode, referredBy: referralCode };
+  }
+
   const qrToken = String(rawOrder?.qrToken || "").trim();
 
   // Server-side QR sticker resolution (never exposes full phone to browser)
   if (/^[a-f0-9]{16,64}$/i.test(qrToken)) {
-    const snap = await fetchAuthorizedFirebaseSnapshot();
+    const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
     const matchedCust = snap.ok
       ? (snap.customers || []).find((c) => String(c.qrToken || "").toLowerCase() === qrToken.toLowerCase())
       : null;
@@ -63,10 +76,28 @@ export async function POST(request) {
     return Response.json({ ok: false, error: saved.error || "Failed to save order." }, { status: 502 });
   }
 
+  let referralAttribution = { attributed: false, reason: "none" };
+  if (!saved.duplicate && referralCode) {
+    referralAttribution = await attributeReferralOnOrder({
+      order: saved.order,
+      referralCode,
+      customers: saved.existingSnapshot?.customers || [],
+      existingOrders: saved.existingSnapshot?.websiteOrders || [],
+    });
+  }
+
+  const referrerProfile = await ensureReferrerProfile({
+    phone: saved.order.phone,
+    name: saved.order.customerName,
+  });
+
   return Response.json({
     ok: true,
     orderId: saved.order.id,
     duplicate: Boolean(saved.duplicate),
     order: saved.order,
+    myReferralCode: referrerProfile?.code || null,
+    shareUrl: referrerProfile?.shareUrl || null,
+    referralAttribution,
   });
 }

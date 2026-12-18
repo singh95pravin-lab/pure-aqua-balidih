@@ -695,6 +695,37 @@ import {
     const resultBox = document.getElementById('trackResultBox');
     if (!modal || !backdrop) return;
 
+    if (confirmWaBtn) {
+      confirmWaBtn.addEventListener('click', () => {
+        const spoken = transcriptInput ? transcriptInput.value : '';
+        const details = extractVoiceOrderDetails(spoken);
+        const last = loadLastOrder();
+        const phone = (custPhoneInput && custPhoneInput.value.trim()) || (last && last.phone) || '';
+        const name = (custNameInput && custNameInput.value.trim()) || (last && last.name) || 'Voice Customer';
+        const cfg = getSiteConfig();
+        if (phone.replace(/\D/g, '').length >= 10) {
+          const voiceOrder = {
+            id: `PA-${Date.now().toString().slice(-4)}`,
+            customerName: name,
+            phone,
+            address: details.area || (last && last.area) || 'Balidih',
+            jars: details.qty || 1,
+            amount: (details.qty || 1) * cfg.homeDeliveryRate,
+            mode: 'delivery',
+            modeLabel: 'Voice Order',
+            paymentMethod: 'Cash on Delivery',
+            orderSource: 'voice',
+            referralCode: activeReferralCode || undefined,
+          };
+          sendOrderSilentlyInBackground({
+            order: voiceOrder,
+            referralCode: activeReferralCode || undefined,
+          });
+          notifyOwnerBackend('order', voiceOrder);
+        }
+      });
+    }
+
     const toggle = (open) => {
       modal.hidden = !open;
       backdrop.hidden = !open;
@@ -730,7 +761,7 @@ import {
           } else if (!Array.isArray(data.orders) || data.orders.length === 0) {
             if (resultBox) resultBox.innerHTML = '<p style="color:#64748b;font-size:0.86rem;text-align:center;padding:10px;">Koi recent order nahi mila. Number ya Order ID check karein.</p>';
           } else if (resultBox) {
-            resultBox.innerHTML = data.orders
+            const ordersHtml = data.orders
               .map((o) => {
                 const labelMap = {
                   new: 'Order Booked',
@@ -754,14 +785,30 @@ import {
                 return `
                   <div class="track-order-card">
                     <div class="track-order-head">
-                      <strong>#${escapeHtml(o.id)} • ${o.jars} Jar(s)</strong>
-                      <span>${escapeHtml(o.createdAt)}</span>
+                      <strong>#${escapeHtml(o.id)} • ${o.jars} Jar(s) • ₹${Number(o.amount || 0).toLocaleString('en-IN')}</strong>
+                      <span>${escapeHtml(o.isoDate || o.createdAt)}</span>
                     </div>
                     <div class="track-stepper">${stepsHtml}</div>
                   </div>
                 `;
               })
               .join('');
+
+            const ref = data.referralProgress;
+            const refHtml = ref
+              ? `
+                <div style="margin-top:12px;padding:12px;border-radius:12px;background:#f0f9ff;border:1px solid #bae6fd;font-size:0.82rem;">
+                  <div style="font-weight:800;color:#0c4a6e;">🎁 Referral Progress (${escapeHtml(ref.referralCode)})</div>
+                  <p style="margin:4px 0 0;color:#334155;">
+                    Verified Friends: <strong>${Number(ref.verifiedCount || 0)} / 3</strong>
+                    ${ref.pendingCount > 0 ? ` • Pending Delivery: <strong>${Number(ref.pendingCount)}</strong>` : ''}
+                    ${ref.freeJarsAvailable > 0 ? ` • <strong style="color:#047857;">🎉 ${ref.freeJarsAvailable} Free Jar Unlocked!</strong>` : ''}
+                  </p>
+                </div>
+              `
+              : '';
+
+            resultBox.innerHTML = ordersHtml + refHtml;
           }
         } catch (_) {
           if (resultBox) resultBox.innerHTML = '<p class="form-feedback error">Network error — dobara try karein.</p>';
@@ -778,12 +825,23 @@ import {
   async function initQrAndReferralFromUrl() {
     try {
       const params = new URLSearchParams(window.location.search);
-      const refParam = String(params.get('ref') || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+      const refParam = String(params.get('ref') || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
       if (refParam) {
         activeReferralCode = refParam;
-        try { localStorage.setItem('pure_aqua_ref_v1', refParam); } catch (_) {}
+        try {
+          localStorage.setItem('pure_aqua_ref_code', refParam);
+          localStorage.setItem('pure_aqua_ref_v1', refParam);
+        } catch (_) {}
       } else {
-        try { activeReferralCode = localStorage.getItem('pure_aqua_ref_v1') || ''; } catch (_) {}
+        try {
+          activeReferralCode =
+            localStorage.getItem('pure_aqua_ref_code') || localStorage.getItem('pure_aqua_ref_v1') || '';
+        } catch (_) {}
+      }
+      const refPill = document.getElementById('referralAppliedPill');
+      if (refPill && activeReferralCode) {
+        refPill.textContent = `🎁 Friend Referral Code Applied (${activeReferralCode})`;
+        refPill.hidden = false;
       }
 
       const qToken = String(params.get('q') || '').trim();
@@ -1821,7 +1879,11 @@ import {
     if (closeOrderSlipBtn) closeOrderSlipBtn.addEventListener('click', closeOrderSlipModal);
     if (editOrderSlipBtn) editOrderSlipBtn.addEventListener('click', closeOrderSlipModal);
     if (orderSlipBackdrop) orderSlipBackdrop.addEventListener('click', closeOrderSlipModal);
-    if (confirmSlipWaBtn) confirmSlipWaBtn.addEventListener('click', () => finalizeSlipOrder(null));
+    if (confirmSlipWaBtn) {
+      confirmSlipWaBtn.addEventListener('click', () => {
+        finalizeSlipOrder(null);
+      });
+    }
     if (payOnlineGatewayBtn) payOnlineGatewayBtn.addEventListener('click', startOnlinePaymentGateway);
     if (backToSlipSummaryBtn) backToSlipSummaryBtn.addEventListener('click', () => switchSlipView('summary'));
     if (verifyUtrBtn) verifyUtrBtn.addEventListener('click', handleUtrVerification);
@@ -2440,6 +2502,30 @@ import {
     document.body.style.overflow = '';
   }
 
+  function sendOrderSilentlyInBackground(orderPayload) {
+    const json = JSON.stringify(orderPayload);
+    let sent = false;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        sent = navigator.sendBeacon('/api/orders', new Blob([json], { type: 'application/json' }));
+      }
+    } catch (_) {
+      sent = false;
+    }
+    if (!sent) {
+      try {
+        fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: json,
+          keepalive: true
+        }).catch(() => null);
+      } catch (_) {
+        // Ignore silent background error
+      }
+    }
+  }
+
   function finalizeSlipOrder(paymentResult = null) {
     if (!pendingDraftOrder) return;
     const { order, waUrl } = pendingDraftOrder;
@@ -2464,6 +2550,11 @@ import {
     } else {
       order.paymentStatus = 'cash_pending';
       order.paymentId = '';
+    }
+
+    if (activeReferralCode) {
+      order.referralCode = activeReferralCode;
+      order.referredBy = activeReferralCode;
     }
 
     let finalWaUrl = waUrl;
@@ -2513,12 +2604,11 @@ import {
     orders.unshift(order);
     saveOrders();
     spawnLiveToast(order);
+    sendOrderSilentlyInBackground({
+      order,
+      referralCode: activeReferralCode || undefined
+    });
     notifyOwnerBackend('order', order);
-    fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ order })
-    }).catch(() => null);
 
     if (paymentResult) {
       if (paidReceiptBanner) paidReceiptBanner.classList.toggle('is-pending-utr', isUtrSubmitted);
@@ -3499,17 +3589,25 @@ import {
     });
   }
 
-  async function notifyOwnerBackend(type, payload) {
+  function notifyOwnerBackend(type, payload) {
+    const json = JSON.stringify({ type, payload });
+    let sent = false;
     try {
-      const resp = await fetch('/api/notify-owner', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type, payload })
-      });
-      if (!resp.ok) return null;
-      return await resp.json();
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        sent = navigator.sendBeacon('/api/notify-owner', new Blob([json], { type: 'application/json' }));
+      }
     } catch (_) {
-      return null;
+      sent = false;
+    }
+    if (!sent) {
+      try {
+        fetch('/api/notify-owner', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: json,
+          keepalive: true
+        }).catch(() => null);
+      } catch (_) {}
     }
   }
 

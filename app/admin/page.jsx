@@ -12,6 +12,7 @@ import {
   Droplets,
   Eye,
   Gauge,
+  Gift,
   IndianRupee,
   LayoutDashboard,
   Lock,
@@ -35,6 +36,7 @@ import OverviewCharts from "./components/OverviewCharts";
 import OrdersManager from "./components/OrdersManager";
 import OwnerCommandCenter from "./components/OwnerCommandCenter";
 import PureAquaIntelligence from "./components/PureAquaIntelligence";
+import ReferralsPanel from "./components/ReferralsPanel";
 import DailyDispatch, { evaluateDispatchMetrics } from "./DailyDispatch";
 import { fetchFirebaseAdminSnapshot, saveFirebaseAdminField } from "./firebaseClient";
 import KhataBook, {
@@ -84,11 +86,15 @@ export default function AdminPage() {
   const [siteSettings, setSiteSettings] = useState(DEFAULT_SITE_SETTINGS);
   const [tab, setTab] = useState("command");
   const [askFocusTick, setAskFocusTick] = useState(0);
+  const [freeJarsReadyCount, setFreeJarsReadyCount] = useState(0);
 
   function navigateToTab(nextTab, opts = {}) {
     setTab(nextTab);
     if (nextTab === "intelligence" && opts?.focusAsk) {
       setAskFocusTick((n) => n + 1);
+    }
+    if (nextTab === "orders") {
+      refreshOrdersFromServer();
     }
   }
   const [savedMessage, setSavedMessage] = useState("");
@@ -219,6 +225,15 @@ export default function AdminPage() {
         setSiteSettings(syncedSettings);
       }
     });
+
+    fetch("/api/admin/referrals", { method: "GET", credentials: "same-origin", cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && d?.ok && d?.kpis) {
+          setFreeJarsReadyCount(Number(d.kpis.freeJarsReady || 0));
+        }
+      })
+      .catch(() => null);
 
     const syncOrders = (event) => {
       if (event.key === ORDER_KEY && event.newValue) {
@@ -606,8 +621,15 @@ export default function AdminPage() {
       key: "orders",
       label: "Orders",
       icon: ReceiptText,
-      badge: activeOrders.length,
-      badgeTone: "default",
+      badge: orders.filter((o) => !o.status || o.status === "New" || o.status === "pending_call").length || activeOrders.length,
+      badgeTone: orders.some((o) => !o.status || o.status === "New" || o.status === "pending_call") ? "alert" : "default",
+    },
+    {
+      key: "referrals",
+      label: "Referrals",
+      icon: Gift,
+      badge: freeJarsReadyCount,
+      badgeTone: freeJarsReadyCount > 0 ? "alert" : "default",
     },
     {
       key: "tempo",
@@ -630,7 +652,7 @@ export default function AdminPage() {
     <AdminShell
       navItems={navItems}
       activeTab={tab}
-      onSelectTab={setTab}
+      onSelectTab={navigateToTab}
       siteSettings={siteSettings}
       firebaseStatus={firebaseStatus}
       tdsValue={tempo.tds}
@@ -1061,6 +1083,8 @@ export default function AdminPage() {
           onExportCsv={exportOrders}
         />
       )}
+
+      {tab === "referrals" && <ReferralsPanel onFreeJarCountChange={setFreeJarsReadyCount} />}
 
       {tab === "tempo" && (
         <div className="space-y-6">

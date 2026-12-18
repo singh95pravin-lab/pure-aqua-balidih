@@ -1,5 +1,6 @@
 import { logSecurityAudit, verifyOwnerRequest } from "../_auth.js";
 import { getAdminFirestore } from "../../../../lib/firebaseAdmin.js";
+import { syncReferralOnOrderStatus } from "../../../../lib/referrals.js";
 import {
   fetchAuthorizedFirebaseSnapshot,
   getTodayIso,
@@ -186,7 +187,7 @@ export async function GET(request) {
   if (!session.valid) {
     return Response.json({ ok: false, error: session.error }, { status: session.status });
   }
-  const snap = await fetchAuthorizedFirebaseSnapshot();
+  const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
   if (!snap.ok) {
     return Response.json({ ok: false, error: snap.error || "Firebase error" }, { status: 502 });
   }
@@ -216,7 +217,7 @@ export async function PATCH(request) {
     return Response.json({ ok: false, error: "Missing orderId" }, { status: 400 });
   }
 
-  const snap = await fetchAuthorizedFirebaseSnapshot();
+  const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
   if (!snap.ok) {
     return Response.json({ ok: false, error: snap.error || "Firebase error" }, { status: 502 });
   }
@@ -258,6 +259,9 @@ export async function PATCH(request) {
     if (!saved.ok) {
       return Response.json({ ok: false, error: saved.error || "Failed to update order" }, { status: 502 });
     }
+    if (nextStatus === "Cancelled" || nextStatus === "Failed Delivery") {
+      await syncReferralOnOrderStatus({ orderId, newStatus: nextStatus }).catch(() => null);
+    }
     logSecurityAudit("admin_order_status_updated", { orderId, status: nextStatus });
     return Response.json({ ok: true, order: orders[idx], orders });
   }
@@ -277,6 +281,9 @@ export async function PATCH(request) {
     const saved = await saveAdminFieldToFirebase("websiteOrdersJson", orders);
     if (!saved.ok) {
       return Response.json({ ok: false, error: saved.error || "Failed to update order" }, { status: 502 });
+    }
+    if (nextStatus === "Cancelled" || nextStatus === "Failed Delivery") {
+      await syncReferralOnOrderStatus({ orderId, newStatus: nextStatus }).catch(() => null);
     }
     const rawUtr = String(currentOrder.utrNumber || String(currentOrder.paymentId || "").replace(/^UTR-/, "")).replace(/\D/g, "");
     if (/^\d{12}$/.test(rawUtr)) {
@@ -302,6 +309,9 @@ export async function PATCH(request) {
     const saved = await saveAdminFieldToFirebase("websiteOrdersJson", orders);
     if (!saved.ok) {
       return Response.json({ ok: false, error: saved.error || "Failed to update order" }, { status: 502 });
+    }
+    if (nextStatus === "Cancelled" || nextStatus === "Failed Delivery") {
+      await syncReferralOnOrderStatus({ orderId, newStatus: nextStatus }).catch(() => null);
     }
     const rawUtr = String(currentOrder.utrNumber || String(currentOrder.paymentId || "").replace(/^UTR-/, "")).replace(/\D/g, "");
     if (/^\d{12}$/.test(rawUtr)) {
@@ -340,6 +350,14 @@ export async function PATCH(request) {
       );
     }
 
+    await syncReferralOnOrderStatus({
+      orderId,
+      newStatus: "Delivered",
+      deliveredJars: result.updatedOrder?.deliveryVerification?.deliveredJars ?? 0,
+      actualAmountPayable: result.updatedOrder?.deliveryVerification?.actualAmountPayable ?? 0,
+      paymentReceived: result.updatedOrder?.deliveryVerification?.paymentReceived ?? 0,
+    }).catch(() => null);
+
     logSecurityAudit("admin_delivery_completed_khata_linked", {
       orderId,
       khataCustomerId: result.targetCustomerId,
@@ -360,6 +378,7 @@ export async function PATCH(request) {
     if (!saved.ok) {
       return Response.json({ ok: false, error: saved.error || "Failed to delete order" }, { status: 502 });
     }
+    await syncReferralOnOrderStatus({ orderId, newStatus: "Deleted" }).catch(() => null);
     logSecurityAudit("admin_order_deleted", { orderId });
     return Response.json({ ok: true, orders: nextOrders });
   }

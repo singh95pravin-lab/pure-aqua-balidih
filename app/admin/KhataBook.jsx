@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Calendar } from "lucide-react";
 import { generateCustomerQrStickerDataUrl } from "../../components/admin/KhataQrBill";
 import KhataStats from "../../components/admin/KhataStats";
 import {
@@ -56,6 +57,13 @@ function resolveTxIsoDate(tx) {
   const isoMatch = raw.match(/(\d{4}-\d{2}-\d{2})/);
   if (isoMatch) return isoMatch[1];
 
+  const dmyMatch = raw.match(/(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})/);
+  if (dmyMatch) {
+    const day = dmyMatch[1].padStart(2, "0");
+    const mon = MONTH_MAP[dmyMatch[2].toLowerCase()];
+    if (mon) return `${dmyMatch[3]}-${mon}-${day}`;
+  }
+
   const dmMatch = raw.match(/(\d{1,2})\s+([A-Za-z]{3})/);
   if (dmMatch) {
     const day = dmMatch[1].padStart(2, "0");
@@ -68,6 +76,38 @@ function resolveTxIsoDate(tx) {
     }
   }
   return "";
+}
+
+function formatEntryDateDisplay(iso) {
+  const safeIso = /^\d{4}-\d{2}-\d{2}$/.test(String(iso || "")) ? iso : todayIso();
+  if (safeIso === todayIso()) {
+    return nowStamp();
+  }
+  const [y, m, d] = safeIso.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function buildEntryCreatedAtIso(iso) {
+  const safeIso = /^\d{4}-\d{2}-\d{2}$/.test(String(iso || "")) ? iso : todayIso();
+  if (safeIso === todayIso()) {
+    return new Date().toISOString();
+  }
+  return `${safeIso}T12:00:00+05:30`;
+}
+
+function resolveTxSortMs(tx, fallbackIdx = 0) {
+  if (!tx) return 0;
+  if (tx.createdAtIso) {
+    const ms = Date.parse(tx.createdAtIso);
+    if (!Number.isNaN(ms)) return ms;
+  }
+  const iso = resolveTxIsoDate(tx);
+  if (iso) {
+    const dayMs = Date.parse(`${iso}T12:00:00+05:30`);
+    if (!Number.isNaN(dayMs)) return dayMs - fallbackIdx;
+  }
+  return Math.max(0, 100000 - fallbackIdx);
 }
 
 function formatDayLabel(iso) {
@@ -612,6 +652,7 @@ export default function KhataBook({
     paidAmount: "0",
     billAutoSync: true,
     mode: "Cash",
+    entryDate: todayIso(),
     dueDate: "",
     note: "20L Fresh RO Jar",
   });
@@ -624,7 +665,9 @@ export default function KhataBook({
     jars: "",
     mode: "UPI",
     note: "",
+    txDate: todayIso(),
   });
+  const [editingTxDate, setEditingTxDate] = useState(null); // { txId, date }
 
   // QR + Bill Image Share Modal State
   const [qrShareModal, setQrShareModal] = useState(null);
@@ -863,7 +906,10 @@ export default function KhataBook({
 
   const filteredPassbookTxs = useMemo(() => {
     if (!selectedEntry) return [];
-    const txs = selectedEntry.customer.transactions || [];
+    const txs = [...(selectedEntry.customer.transactions || [])]
+      .map((t, idx) => ({ t, sortMs: resolveTxSortMs(t, idx), idx }))
+      .sort((a, b) => b.sortMs - a.sortMs || a.idx - b.idx)
+      .map(({ t }) => t);
     if (txFilter === "all") return txs;
     if (txFilter === "bill") return txs.filter((t) => t.type === "bill");
     if (txFilter === "payment") return txs.filter((t) => t.type === "payment");
@@ -982,6 +1028,7 @@ export default function KhataBook({
       paidAmount: prefill?.paid !== undefined ? String(prefill.paid) : "0",
       billAutoSync: prefill?.totalBill === undefined,
       mode: "Cash",
+      entryDate: todayIso(),
       dueDate: "",
       note: "20L Fresh RO Jar",
     });
@@ -1003,6 +1050,7 @@ export default function KhataBook({
       paidAmount: "0",
       billAutoSync: false,
       mode: "Cash",
+      entryDate: todayIso(),
       dueDate: cust.dueDate || "",
       note: "",
     });
@@ -1063,6 +1111,9 @@ export default function KhataBook({
     const paidAmount = Math.max(0, Number(formState.paidAmount || 0));
     const jarsGiven = Math.max(0, Number(formState.jarsGiven || 0));
     const jarsReturned = Math.max(0, Number(formState.jarsReturned || 0));
+    const entryIso = /^\d{4}-\d{2}-\d{2}$/.test(String(formState.entryDate || "")) ? formState.entryDate : todayIso();
+    const entryDisplayDate = formatEntryDateDisplay(entryIso);
+    const entryCreatedAt = buildEntryCreatedAtIso(entryIso);
     const txs = [];
 
     if (totalBill > 0 || jarsGiven > 0) {
@@ -1074,8 +1125,9 @@ export default function KhataBook({
         jarsReturned,
         mode: paidAmount >= totalBill && totalBill > 0 ? formState.mode : "Udhaar",
         note: formState.note.trim() || `${jarsGiven} Jar RO Supply`,
-        date: nowStamp(),
-        isoDate: todayIso(),
+        date: entryDisplayDate,
+        isoDate: entryIso,
+        createdAtIso: entryCreatedAt,
       });
     }
     if (paidAmount > 0) {
@@ -1087,8 +1139,9 @@ export default function KhataBook({
         jarsReturned: 0,
         mode: formState.mode,
         note: `Shuruati Jama (${formState.mode})`,
-        date: nowStamp(),
-        isoDate: todayIso(),
+        date: entryDisplayDate,
+        isoDate: entryIso,
+        createdAtIso: entryCreatedAt,
       });
     }
 
@@ -1112,12 +1165,16 @@ export default function KhataBook({
     notify(`✅ ${name} Khata mein jud gaye! (${due > 0 ? `Baaki: ${money(due)}` : "Hisaab Clear"})`);
   }
 
-  function addCustomerTransaction(custId, { type, amount, jars = 0, jarsReturned = 0, mode = "Cash", note = "" }) {
+  function addCustomerTransaction(custId, { type, amount, jars = 0, jarsGiven, jarsReturned = 0, mode = "Cash", note = "", txDate = "" }) {
+    const safeIso = /^\d{4}-\d{2}-\d{2}$/.test(String(txDate || "")) ? txDate : todayIso();
+    const displayDate = formatEntryDateDisplay(safeIso);
+    const createdAtIso = buildEntryCreatedAtIso(safeIso);
+
     setCustomers((prev) =>
       prev.map((c) => {
         if (c.id !== custId) return c;
         const safeAmt = Math.max(0, Number(amount || 0));
-        const safeGiven = Math.max(0, Number(jars || 0));
+        const safeGiven = Math.max(0, Number(jarsGiven !== undefined ? jarsGiven : jars || 0));
         const safeReturned = Math.max(0, Number(jarsReturned || 0));
 
         const nextJarsHeld = Math.max(0, Number(c.jarsWithCustomer || 0) + safeGiven - safeReturned);
@@ -1135,9 +1192,9 @@ export default function KhataBook({
               : type === "jar_return"
               ? `${safeReturned} Khali Jar Wapas`
               : `${safeGiven || 1} Jar Supply`),
-          date: nowStamp(),
-          isoDate: todayIso(),
-          createdAtIso: new Date().toISOString(),
+          date: displayDate,
+          isoDate: safeIso,
+          createdAtIso,
         };
 
         return {
@@ -1167,6 +1224,7 @@ export default function KhataBook({
         jarsReturned: jars,
         mode: "Jar",
         note: quickTx.note.trim() || `${jars} Khali Jar wapas mile`,
+        txDate: quickTx.txDate,
       });
       notify(`♻️ ${customer.name} se ${jars} khali jar wapas darj hue!`);
     } else if (quickTx.type === "payment") {
@@ -1179,6 +1237,7 @@ export default function KhataBook({
         amount: amt,
         mode: quickTx.mode,
         note: quickTx.note.trim() || `${quickTx.mode} se Jama`,
+        txDate: quickTx.txDate,
       });
       notify(`💚 ${customer.name} ke khate mein ₹${amt} Jama ho gaya!`);
     } else {
@@ -1193,11 +1252,36 @@ export default function KhataBook({
         jarsGiven: jars,
         mode: "Udhaar",
         note: quickTx.note.trim() || `${jars || 1} Jar Supply`,
+        txDate: quickTx.txDate,
       });
       notify(`🧾 ${customer.name} par ₹${calcAmt} naya bill jud gaya!`);
     }
 
     setQuickTx((prev) => ({ ...prev, amount: "", jars: "", note: "" }));
+  }
+
+  function updateTransactionDate(custId, txId, newIsoDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(newIsoDate || ""))) {
+      notify("⚠️ Sahi tareekh chunein.");
+      return;
+    }
+    const displayDate = formatEntryDateDisplay(newIsoDate);
+    const createdAtIso = buildEntryCreatedAtIso(newIsoDate);
+    setCustomers((prev) =>
+      prev.map((c) => {
+        if (c.id !== custId) return c;
+        return {
+          ...c,
+          transactions: (c.transactions || []).map((t) =>
+            t.id === txId
+              ? { ...t, isoDate: newIsoDate, date: displayDate, createdAtIso }
+              : t
+          ),
+        };
+      })
+    );
+    setEditingTxDate(null);
+    notify("📅 Entry ki tareekh update ho gayi!");
   }
 
   function removeTransaction(custId, txId) {
@@ -1903,7 +1987,7 @@ export default function KhataBook({
                       onClick={() => {
                         setSelectedId(customer.id);
                         setMobilePassbookOpen(true);
-                        setQuickTx({ type: "payment", amount: summary.due > 0 ? String(summary.due) : "", jars: "", mode: "UPI", note: "" });
+                        setQuickTx({ type: "payment", amount: summary.due > 0 ? String(summary.due) : "", jars: "", mode: "UPI", note: "", txDate: todayIso() });
                       }}
                       className="rounded-lg border border-cyan-200 bg-white px-2.5 py-1 text-xs font-bold text-cyan-800 hover:bg-cyan-50"
                     >
@@ -1914,7 +1998,7 @@ export default function KhataBook({
                       onClick={() => {
                         setSelectedId(customer.id);
                         setMobilePassbookOpen(true);
-                        setQuickTx({ type: "bill", amount: String(customer.defaultRate || 20), jars: "1", mode: "Udhaar", note: "" });
+                        setQuickTx({ type: "bill", amount: String(customer.defaultRate || 20), jars: "1", mode: "Udhaar", note: "", txDate: todayIso() });
                       }}
                       className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50"
                     >
@@ -2122,7 +2206,7 @@ export default function KhataBook({
                   ))}
                 </div>
 
-                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   {quickTx.type !== "jar_return" && (
                     <input
                       type="number"
@@ -2154,6 +2238,13 @@ export default function KhataBook({
                       <option value="Bank">🏦 Bank</option>
                     </select>
                   )}
+                  <input
+                    type="date"
+                    value={quickTx.txDate}
+                    onChange={(e) => setQuickTx((p) => ({ ...p, txDate: e.target.value }))}
+                    title="Entry / Supply Tareekh"
+                    className="rounded-lg border border-sky-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 outline-none focus:border-cyan-500"
+                  />
                   <input
                     type="text"
                     value={quickTx.note}
@@ -2269,7 +2360,8 @@ export default function KhataBook({
                     const isCreditAdj = tx.type === "adjustment" && tx.adjustmentDirection === "credit";
                     const isDebitAdj = tx.type === "adjustment" && tx.adjustmentDirection !== "credit";
                     return (
-                    <div key={tx.id} className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs">
+                    <div key={tx.id}>
+                    <div className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs">
                       <div className="min-w-0">
                         <p className="font-bold text-slate-800">
                           {tx.type === "payment"
@@ -2314,6 +2406,21 @@ export default function KhataBook({
                         {tx.type !== "adjustment" && (
                           <button
                             type="button"
+                            onClick={() =>
+                              setEditingTxDate({
+                                txId: tx.id,
+                                date: resolveTxIsoDate(tx) || todayIso(),
+                              })
+                            }
+                            title="Tareekh badlein"
+                            className="rounded p-1 text-slate-400 hover:bg-sky-50 hover:text-sky-700"
+                          >
+                            <Calendar className="size-3.5" />
+                          </button>
+                        )}
+                        {tx.type !== "adjustment" && (
+                          <button
+                            type="button"
                             onClick={() => removeTransaction(selectedEntry.customer.id, tx.id)}
                             title="Entry hatayein"
                             className="text-slate-300 hover:text-rose-600"
@@ -2322,6 +2429,32 @@ export default function KhataBook({
                           </button>
                         )}
                       </div>
+                    </div>
+                    {editingTxDate?.txId === tx.id && (
+                      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-sky-50/70 px-3 py-2 text-xs">
+                        <span className="font-bold text-sky-900">Nayi Tareekh:</span>
+                        <input
+                          type="date"
+                          value={editingTxDate.date}
+                          onChange={(e) => setEditingTxDate((p) => ({ ...p, date: e.target.value }))}
+                          className="rounded-md border border-sky-200 bg-white px-2 py-1 text-xs font-bold outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateTransactionDate(selectedEntry.customer.id, tx.id, editingTxDate.date)}
+                          className="rounded-md bg-sky-950 px-2.5 py-1 text-[11px] font-extrabold text-white hover:bg-sky-900"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingTxDate(null)}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    )}
                     </div>
                     );
                   })}
@@ -2474,26 +2607,47 @@ export default function KhataBook({
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700">Payment Mode</label>
-                      <select
-                        value={formState.mode}
-                        onChange={(e) => updateManualField("mode", e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold outline-none"
-                      >
-                        <option value="Cash">💵 Cash</option>
-                        <option value="UPI">📱 UPI (PhonePe / GPay)</option>
-                        <option value="Udhaar">📝 Udhaar</option>
-                      </select>
+                      <label className="block text-xs font-bold text-sky-900">
+                        Entry / Supply Tareekh (Kis Din Jar Diya) *
+                      </label>
+                      <input
+                        type="date"
+                        value={formState.entryDate}
+                        onChange={(e) => updateManualField("entryDate", e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-sky-200 bg-sky-50/40 px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-cyan-500"
+                        required
+                      />
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Daily Hisaab isi tareekh mein dikhega
+                      </p>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700">Vasooli Tareekh (Due Date)</label>
+                      <label className="block text-xs font-bold text-slate-700">
+                        Vasooli Tareekh (Payment Due Date — Optional)
+                      </label>
                       <input
                         type="date"
                         value={formState.dueDate}
                         onChange={(e) => updateManualField("dueDate", e.target.value)}
                         className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none"
                       />
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Paisa lene ki last tareekh (Overdue alert ke liye)
+                      </p>
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700">Payment Mode</label>
+                    <select
+                      value={formState.mode}
+                      onChange={(e) => updateManualField("mode", e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold outline-none"
+                    >
+                      <option value="Cash">💵 Cash</option>
+                      <option value="UPI">📱 UPI (PhonePe / GPay)</option>
+                      <option value="Udhaar">📝 Udhaar</option>
+                    </select>
                   </div>
 
                   <div>

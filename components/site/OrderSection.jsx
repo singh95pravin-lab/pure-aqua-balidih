@@ -44,10 +44,28 @@ export default function OrderSection() {
                   </button>
                 </div>
 
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "14px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
                   <button type="button" className="choice-pill" id="bookingTrackOrderBtn" style={{ fontSize: "0.8rem", padding: "6px 12px" }} data-i18n="booking_track_btn">
                     🚚 Apna Order Track Karein
                   </button>
+                  <span
+                    id="referralAppliedPill"
+                    hidden={true}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                      fontSize: "0.76rem",
+                      fontWeight: 800,
+                      padding: "5px 11px",
+                      borderRadius: "999px",
+                      background: "#ecfdf5",
+                      color: "#065f46",
+                      border: "1px solid #a7f3d0",
+                    }}
+                  >
+                    🎁 Friend Referral Code Applied
+                  </span>
                 </div>
       
                 <form id="orderForm" className="clean-form" noValidate={true}>

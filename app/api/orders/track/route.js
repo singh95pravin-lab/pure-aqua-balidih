@@ -1,7 +1,8 @@
-import { fetchAuthorizedFirebaseSnapshot, getTodayIso } from "../../admin/intelligence/tools.js";
+import { fetchAuthorizedFirebaseSnapshot, getOffsetIso, getTodayIso } from "../../admin/intelligence/tools.js";
+import { getReferralSummaryForPhone } from "../../../../lib/referrals.js";
 
 const TRACK_BUCKET = new Map();
-const TRACK_LIMIT = 15;
+const TRACK_LIMIT = 20;
 const TRACK_WINDOW_MS = 60_000;
 
 function checkTrackRate(request) {
@@ -80,47 +81,65 @@ export async function POST(request) {
     );
   }
 
+  const looksLikeOrderId =
+    rawQuery.startsWith("#") || /^PA/i.test(rawQuery) || /[A-Za-z]/.test(rawQuery);
+  const idQuery = rawQuery.replace(/^#+/, "").replace(/\s+/g, "").toUpperCase();
   const phoneQuery = cleanPhone10(rawQuery);
-  const idQuery = rawQuery.replace(/^#/, "").toUpperCase();
-  const isPhoneSearch = /^[6-9]\d{9}$/.test(phoneQuery);
+  const isPhoneSearch = !looksLikeOrderId && /^[6-9]\d{9}$/.test(phoneQuery);
 
-  if (!isPhoneSearch && idQuery.length < 3) {
+  if (!looksLikeOrderId && !isPhoneSearch) {
     return Response.json(
       { ok: false, error: "Sahi 10-digit Mobile Number ya Order ID daalein." },
       { status: 400 }
     );
   }
 
-  const snap = await fetchAuthorizedFirebaseSnapshot();
+  const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
   if (!snap.ok) {
     return Response.json({ ok: false, error: "Tracking service temporarily unavailable." }, { status: 502 });
   }
 
   const todayIso = getTodayIso();
-  const allOrders = Array.isArray(snap.websiteOrders) ? snap.websiteOrders : [];
+  const cutoffIso = getOffsetIso(-30);
+  const allOrders = Array.isArray(snap.websiteOrders) ? [...snap.websiteOrders] : [];
 
-  const matched = allOrders
-    .filter((o) => {
-      if (isPhoneSearch) {
-        return cleanPhone10(o.phone) === phoneQuery;
-      }
-      return String(o.id || "").toUpperCase() === idQuery;
-    })
-    .slice(0, 5)
-    .map((o) => ({
-      // Privacy-safe projection ONLY: no full address, no payment UTR, no Khata balance
-      id: o.id,
-      status: o.status || "New",
-      jars: Number(o.jars || 1),
-      modeLabel: o.modeLabel || "20L RO Jar",
-      createdAt: o.createdAt || o.isoDate || todayIso,
-      isToday: o.isoDate === todayIso,
-      timeline: buildTimeline(o.status),
-    }));
+  allOrders.sort((a, b) =>
+    String(b.createdAtIso || b.createdAt || "").localeCompare(String(a.createdAtIso || a.createdAt || ""))
+  );
+
+  const rawMatched = allOrders.filter((o) => {
+    if (looksLikeOrderId) {
+      return String(o.id || "").replace(/^#+/, "").replace(/\s+/g, "").toUpperCase() === idQuery;
+    }
+    const orderIso = String(o.isoDate || "").slice(0, 10);
+    if (orderIso && orderIso < cutoffIso) return false;
+    return cleanPhone10(o.phone) === phoneQuery;
+  });
+
+  const matched = rawMatched.slice(0, 3).map((o) => ({
+    // Privacy-safe projection ONLY: no full address, no UTR number, no Khata balance
+    id: o.id,
+    status: o.status || "New",
+    jars: Number(o.jars || 1),
+    amount: Number(o.amount || 0),
+    paymentStatus: String(o.paymentStatus || "cash_pending"),
+    modeLabel: o.modeLabel || "20L RO Jar",
+    createdAt: o.createdAt || o.isoDate || todayIso,
+    isoDate: o.isoDate || todayIso,
+    isToday: o.isoDate === todayIso,
+    statusHistory: Array.isArray(o.statusHistory)
+      ? o.statusHistory.map((h) => ({ status: h.status, at: h.at }))
+      : [],
+    timeline: buildTimeline(o.status),
+  }));
+
+  const lookupPhone = isPhoneSearch ? phoneQuery : cleanPhone10(rawMatched[0]?.phone || "");
+  const referralProgress = lookupPhone ? await getReferralSummaryForPhone(lookupPhone) : null;
 
   return Response.json({
     ok: true,
     count: matched.length,
     orders: matched,
+    referralProgress,
   });
 }

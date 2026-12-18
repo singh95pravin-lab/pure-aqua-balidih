@@ -23,7 +23,7 @@ export async function GET(request) {
     return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
-  const snap = await fetchAuthorizedFirebaseSnapshot();
+  const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
   if (!snap.ok) {
     return Response.json({ ok: false, error: snap.error || "Unable to load route sheet." }, { status: 502 });
   }

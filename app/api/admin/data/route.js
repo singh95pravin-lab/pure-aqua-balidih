@@ -15,7 +15,7 @@ export async function GET(request) {
     return Response.json({ ok: false, error: session.error }, { status: session.status });
   }
 
-  const snap = await fetchAuthorizedFirebaseSnapshot();
+  const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
   if (!snap.ok) {
     return Response.json({ ok: false, error: snap.error || "Firebase error" }, { status: 502 });
   }

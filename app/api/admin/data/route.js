@@ -5,6 +5,7 @@ const ALLOWED_FIELDS = new Set([
   "khataCustomersJson",
   "archivedCustomersJson",
   "dailyDispatchesJson",
+  "websiteOrdersJson",
   "siteSettingsJson",
 ]);
 
@@ -25,6 +26,7 @@ export async function GET(request) {
     khataCustomers: snap.customers,
     archivedCustomers: snap.archivedCustomers || [],
     dailyDispatches: snap.dispatches,
+    websiteOrders: snap.websiteOrders || [],
     siteSettings: snap.siteSettings,
     updatedAt: snap.updatedAt || "",
   });

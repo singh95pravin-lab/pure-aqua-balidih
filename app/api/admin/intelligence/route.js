@@ -9,6 +9,7 @@ import {
   toolGetFinancialSummary,
   toolGetHistoricalComparison,
   toolGetJarIntelligence,
+  toolGetOrdersIntelligence,
 } from "./tools";
 
 // Simple sliding-window rate limiter per IP (25 requests / 60s)
@@ -91,6 +92,14 @@ const TOOL_DECLARATIONS = [
       },
     },
   },
+  {
+    name: "get_orders_intelligence",
+    description: "Analyze website orders: orders placed today, delivered today, pending active orders by status, and verified website sales.",
+    parameters: {
+      type: "object",
+      properties: { limit: { type: "number" } },
+    },
+  },
 ];
 
 function executeReadOnlyTool(name, args, data) {
@@ -109,6 +118,8 @@ function executeReadOnlyTool(name, args, data) {
       return toolGetDataHealthAndAnomalies(data);
     case "draft_followup_reminders":
       return toolDraftFollowUpReminders(data, args);
+    case "get_orders_intelligence":
+      return toolGetOrdersIntelligence(data, args);
     default:
       return { error: `Unknown read-only tool: ${name}` };
   }
@@ -235,6 +246,51 @@ function runStructuredAnalystFallback(query, data) {
   ];
   if (data.source !== "firebase_live") {
     disclosures.push(`Data source: ${data.source}`);
+  }
+
+  // 0. Read-only Voice Navigation Commands
+  let navigateTo = null;
+  if ((q.includes("open") || q.includes("kholo") || q.includes("dikhao")) && q.includes("order")) {
+    navigateTo = "orders";
+  } else if ((q.includes("open") || q.includes("kholo")) && q.includes("khata")) {
+    navigateTo = "khata";
+  } else if ((q.includes("open") || q.includes("kholo")) && q.includes("dispatch")) {
+    navigateTo = "dispatch";
+  } else if ((q.includes("open") || q.includes("kholo")) && q.includes("command")) {
+    navigateTo = "command";
+  }
+
+  // 0b. Website Orders Queries
+  if (q.includes("order") || q.includes("aaye") || q.includes("deliver") || q.includes("pending")) {
+    if (!q.includes("udhaar") && !q.includes("overdue") && !q.includes("baaki")) {
+      const ord = toolGetOrdersIntelligence(data, { limit: 6 });
+      const recentLines = ord.recentOrders.length > 0
+        ? ord.recentOrders
+            .map((o) => `• #${o.id} ${o.customerName}: ${o.jars} jars (${money(o.amount)}) · Status: ${o.status}`)
+            .join("\n")
+        : "No website orders recorded yet.";
+      return {
+        mode: "deterministic_server",
+        navigateTo,
+        headline: `Website Orders Intelligence (${ord.totalOrders} Total)`,
+        dateRange: "Today & Cumulative Website Orders",
+        replyText: `Today: ${ord.placedToday} order(s) placed on website, ${ord.deliveredToday} order(s) delivered & verified. Currently ${ord.pendingActive} order(s) are active/pending (New: ${ord.statusCounts.New}, Confirmed: ${ord.statusCounts.Confirmed}, Preparing: ${ord.statusCounts.Preparing}, Out for Delivery: ${ord.statusCounts["Out for Delivery"]}). Verified Website Sales (Delivered only): ${money(ord.verifiedWebsiteSales)}.\n\nRecent Orders:\n${recentLines}`,
+        metrics: [
+          { label: "Placed Today", value: `${ord.placedToday}`, sub: `${ord.totalOrders} total` },
+          { label: "Delivered Today", value: `${ord.deliveredToday}`, sub: `${ord.statusCounts.Delivered} total delivered` },
+          { label: "Pending Active", value: `${ord.pendingActive}`, sub: `${ord.statusCounts.New} New · ${ord.statusCounts["Out for Delivery"]} Out` },
+          { label: "Verified Sales", value: money(ord.verifiedWebsiteSales), sub: "Delivered orders only" },
+        ],
+        explanation: "Orders Placed ≠ Sales. Sales count only orders verified as Delivered & linked to Khata.",
+        disclosures,
+        recommendations: [
+          ord.pendingActive > 0
+            ? `Process ${ord.pendingActive} pending order(s) in Website Orders and verify delivery before Khata entry.`
+            : "All website orders are processed.",
+        ],
+        followUpDrafts: [],
+      };
+    }
   }
 
   // 1. Customer specific lookup

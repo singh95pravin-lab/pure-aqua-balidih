@@ -20,15 +20,14 @@ import {
   Radio,
   ReceiptText,
   RefreshCw,
-  Search,
   SlidersHorizontal,
-  Trash2,
   Truck,
 } from "lucide-react";
 import { DEFAULT_SITE_SETTINGS, loadSiteSettings, SETTINGS_STORAGE_KEY } from "../site-config";
 import AdminShell from "./components/AdminShell";
 import { PageHeader, SectionCard, StatCard } from "./components/AdminUI";
 import OverviewCharts from "./components/OverviewCharts";
+import OrdersManager from "./components/OrdersManager";
 import OwnerCommandCenter from "./components/OwnerCommandCenter";
 import PureAquaIntelligence from "./components/PureAquaIntelligence";
 import DailyDispatch, { evaluateDispatchMetrics } from "./DailyDispatch";
@@ -50,8 +49,15 @@ const ARCHIVE_KEY = "pure_aqua_khata_archive_v1";
 const DEMO_CLEARED_KEY = "pure_aqua_demo_cleared_v1";
 const DEMO_CUSTOMER_IDS = new Set(["KH-101", "KH-102", "KH-103", "KH-104"]);
 const STATUS = {
-  pending_call: { label: "Call pending", color: "bg-amber-100 text-amber-800 border border-amber-200/70" },
-  ready_tempo: { label: "Ready for tempo", color: "bg-sky-100 text-sky-800 border border-sky-200/70" },
+  New: { label: "New", color: "bg-amber-100 text-amber-800 border border-amber-200/70" },
+  Confirmed: { label: "Confirmed", color: "bg-sky-100 text-sky-800 border border-sky-200/70" },
+  Preparing: { label: "Preparing", color: "bg-indigo-100 text-indigo-800 border border-indigo-200/70" },
+  "Out for Delivery": { label: "Out for Delivery", color: "bg-cyan-100 text-cyan-800 border border-cyan-200/70" },
+  Delivered: { label: "Delivered", color: "bg-emerald-100 text-emerald-800 border border-emerald-200/70" },
+  Cancelled: { label: "Cancelled", color: "bg-slate-200 text-slate-700 border border-slate-300" },
+  "Failed Delivery": { label: "Failed Delivery", color: "bg-rose-100 text-rose-800 border border-rose-200" },
+  pending_call: { label: "New", color: "bg-amber-100 text-amber-800 border border-amber-200/70" },
+  ready_tempo: { label: "Out for Delivery", color: "bg-sky-100 text-sky-800 border border-sky-200/70" },
   delivered: { label: "Delivered", color: "bg-emerald-100 text-emerald-800 border border-emerald-200/70" },
 };
 const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
@@ -78,8 +84,6 @@ export default function AdminPage() {
       setAskFocusTick((n) => n + 1);
     }
   }
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [search, setSearch] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
 
   useEffect(() => {
@@ -178,6 +182,19 @@ export default function AdminPage() {
         } catch { /* Ignore quota error */ }
       }
 
+      if (Array.isArray(snap.websiteOrders)) {
+        setOrders((localList) => {
+          const map = new Map();
+          snap.websiteOrders.forEach((o) => { if (o?.id) map.set(o.id, o); });
+          (Array.isArray(localList) ? localList : []).forEach((o) => { if (o?.id && !map.has(o.id)) map.set(o.id, o); });
+          const merged = Array.from(map.values());
+          try {
+            localStorage.setItem(ORDER_KEY, JSON.stringify(merged));
+          } catch { /* Ignore quota error */ }
+          return merged;
+        });
+      }
+
       if (Array.isArray(snap.dailyDispatches)) {
         setDispatches(snap.dailyDispatches);
         try {
@@ -210,7 +227,9 @@ export default function AdminPage() {
     };
   }, [unlocked]);
 
-  const activeOrders = orders.filter((order) => order.status !== "delivered");
+  const activeOrders = orders.filter(
+    (order) => !["delivered", "Delivered", "Cancelled", "Failed Delivery"].includes(order.status)
+  );
   const totalRevenue = orders.reduce((sum, order) => sum + Number(order.amount || 0), 0);
   const marketEmptyJars = useMemo(
     () => customers.reduce((sum, cust) => sum + summarizeCustomer(cust).pendingEmptyJars, 0),
@@ -230,14 +249,6 @@ export default function AdminPage() {
       .filter(({ alert }) => Boolean(alert && alert.isDueOrOverdue))
       .sort((a, b) => a.alert.daysUntilDue - b.alert.daysUntilDue);
   }, [customers, orders]);
-  const visibleOrders = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return orders.filter((order) => {
-      const matchesStatus = statusFilter === "all" || order.status === statusFilter;
-      const searchable = `${order.id} ${order.customerName} ${order.phone} ${order.address} ${order.landmark}`.toLowerCase();
-      return matchesStatus && (!term || searchable.includes(term));
-    });
-  }, [orders, search, statusFilter]);
 
   async function login(event) {
     event.preventDefault();
@@ -383,9 +394,23 @@ export default function AdminPage() {
     });
   }
 
+  async function refreshOrdersFromServer() {
+    try {
+      const res = await fetch("/api/admin/orders", { method: "GET", credentials: "same-origin", cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.ok && Array.isArray(data.orders)) {
+        persistOrders(data.orders);
+      }
+    } catch {
+      // Ignore transient network error
+    }
+  }
+
   function persistOrders(nextOrders) {
     setOrders(nextOrders);
-    localStorage.setItem(ORDER_KEY, JSON.stringify(nextOrders));
+    try {
+      localStorage.setItem(ORDER_KEY, JSON.stringify(nextOrders));
+    } catch { /* Ignore quota error */ }
   }
 
   function changeStatus(id, status) {
@@ -921,66 +946,19 @@ export default function AdminPage() {
           customers={customers}
           dispatches={dispatches}
           focusAskTick={askFocusTick}
+          onNavigate={navigateToTab}
         />
       )}
 
       {tab === "orders" && (
-        <div className="space-y-6">
-          <PageHeader
-            icon={ReceiptText}
-            badge="Customer Bookings"
-            title="Website Orders & Payment Verification"
-            description="Track pending calls, confirm 12-digit UPI UTR payments, update tempo dispatch status, and export CSV."
-            actions={
-              <button
-                type="button"
-                onClick={exportOrders}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-sky-950 shadow-xs transition hover:bg-sky-50"
-              >
-                <Download className="size-3.5" />
-                Download CSV
-              </button>
-            }
-          />
-
-          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-            <div className="grid gap-3 border-b border-slate-200 p-4 sm:grid-cols-[1fr_220px]">
-              <label className="relative">
-                <span className="sr-only">Search orders</span>
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-50"
-                  placeholder="Search name, phone, address…"
-                />
-              </label>
-              <select
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold outline-none focus:border-sky-500"
-              >
-                <option value="all">All statuses</option>
-                <option value="pending_call">Call pending</option>
-                <option value="ready_tempo">Ready for tempo</option>
-                <option value="delivered">Delivered</option>
-              </select>
-            </div>
-
-            <div className="divide-y divide-slate-100">
-              {visibleOrders.map((order) => (
-                <OrderRow
-                  key={order.id}
-                  order={order}
-                  onChangeStatus={changeStatus}
-                  onConfirmUtr={confirmUtrOrder}
-                  onRemove={removeOrder}
-                />
-              ))}
-              {visibleOrders.length === 0 && <EmptyOrders />}
-            </div>
-          </section>
-        </div>
+        <OrdersManager
+          orders={orders}
+          customers={customers}
+          onOrdersChange={persistOrders}
+          onCustomersChange={persistCustomers}
+          onRefreshOrders={refreshOrdersFromServer}
+          onExportCsv={exportOrders}
+        />
       )}
 
       {tab === "tempo" && (

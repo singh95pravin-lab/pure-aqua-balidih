@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { PageHeader, SectionCard, StatCard } from "./AdminUI";
 
@@ -32,6 +34,7 @@ export default function PureAquaIntelligence({
   customers = [],
   dispatches = [],
   focusAskTick = 0,
+  onNavigate = null,
 }) {
   const [loadingBriefing, setLoadingBriefing] = useState(true);
   const [briefingData, setBriefingData] = useState(null);
@@ -43,6 +46,7 @@ export default function PureAquaIntelligence({
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState("");
   const [analyses, setAnalyses] = useState([]);
+  const [voiceReplyOn, setVoiceReplyOn] = useState(true);
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [voiceLang, setVoiceLang] = useState("hi-IN"); // hi-IN | en-IN
@@ -142,6 +146,19 @@ export default function PureAquaIntelligence({
         // Show only the latest answer so previous question clears cleanly
         setAnalyses([{ id: Date.now(), query: q, result: json }]);
         setQuery("");
+        if (voiceReplyOn && json?.replyText && typeof window !== "undefined" && "speechSynthesis" in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(String(json.replyText).slice(0, 400));
+            utter.lang = voiceLang;
+            window.speechSynthesis.speak(utter);
+          } catch {
+            // Ignore TTS error
+          }
+        }
+        if (json?.navigateTo && typeof onNavigate === "function") {
+          onNavigate(json.navigateTo);
+        }
       }
     } catch (err) {
       setAskError(err?.message || "Network error calling Pure Aqua Intelligence.");
@@ -567,6 +584,25 @@ export default function PureAquaIntelligence({
                   <option value="hi-IN">Hindi / Hinglish</option>
                   <option value="en-IN">English (India)</option>
                 </select>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (voiceReplyOn && typeof window !== "undefined" && "speechSynthesis" in window) {
+                      window.speechSynthesis.cancel();
+                    }
+                    setVoiceReplyOn((v) => !v);
+                  }}
+                  title="Toggle spoken AI voice response"
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                    voiceReplyOn
+                      ? "border-sky-200 bg-sky-50 text-sky-900"
+                      : "border-slate-200 bg-white text-slate-500"
+                  }`}
+                >
+                  {voiceReplyOn ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}
+                  {voiceReplyOn ? "Voice Reply ON" : "Muted"}
+                </button>
 
                 {listening && (
                   <div className="flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1">

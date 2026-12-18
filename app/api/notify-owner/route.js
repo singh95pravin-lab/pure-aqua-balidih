@@ -1,3 +1,5 @@
+import { saveWebsiteOrderToFirebase } from "../admin/intelligence/tools";
+
 const OWNER_PHONE = "919798093596";
 
 function formatMessage(type, payload) {
@@ -42,6 +44,14 @@ export async function POST(request) {
   }
 
   const type = body.type || "order";
+  let firebaseSaved = null;
+  if (type === "order") {
+    firebaseSaved = await saveWebsiteOrderToFirebase(body.payload).catch((err) => ({
+      ok: false,
+      error: err?.message || "Order persistence failed",
+    }));
+  }
+
   const text = formatMessage(type, body.payload);
   const deliveries = [];
   try {
@@ -60,6 +70,9 @@ export async function POST(request) {
     }
     return Response.json({
       ok: true,
+      orderSaved: Boolean(firebaseSaved?.ok),
+      orderId: firebaseSaved?.order?.id || body.payload?.id || null,
+      duplicate: Boolean(firebaseSaved?.duplicate),
       backgroundSent: deliveries.some((delivery) => delivery.ok),
       deliveries,
       ...(deliveries.length ? {} : { reason: "No background API key configured yet" }),

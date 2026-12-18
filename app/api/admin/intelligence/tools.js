@@ -113,6 +113,7 @@ export async function fetchAuthorizedFirebaseSnapshot() {
     const customers = safeJsonParse(fields.khataCustomersJson?.stringValue, []);
     const archivedCustomers = safeJsonParse(fields.archivedCustomersJson?.stringValue, []);
     const dispatches = safeJsonParse(fields.dailyDispatchesJson?.stringValue, []);
+    const websiteOrders = safeJsonParse(fields.websiteOrdersJson?.stringValue, []);
     const parentPlans = safeJsonParse(fields.parentPlansJson?.stringValue, []);
     const expenses = safeJsonParse(fields.expensesJson?.stringValue, []);
     const siteSettings = safeJsonParse(fields.siteSettingsJson?.stringValue, null);
@@ -123,6 +124,7 @@ export async function fetchAuthorizedFirebaseSnapshot() {
       customers: Array.isArray(customers) ? customers : [],
       archivedCustomers: Array.isArray(archivedCustomers) ? archivedCustomers : [],
       dispatches: Array.isArray(dispatches) ? dispatches : [],
+      websiteOrders: Array.isArray(websiteOrders) ? websiteOrders : [],
       parentPlans: Array.isArray(parentPlans) ? parentPlans : [],
       expenses: Array.isArray(expenses) ? expenses : [],
       siteSettings: siteSettings && typeof siteSettings === "object" ? siteSettings : null,
@@ -170,6 +172,89 @@ export async function saveAdminFieldToFirebase(fieldName, value) {
     }),
   });
   return res.ok ? { ok: true, updatedAt: nowIso } : { ok: false, error: `HTTP ${res.status}` };
+}
+
+export const ORDER_STATUS_LIST = [
+  "New",
+  "Confirmed",
+  "Preparing",
+  "Out for Delivery",
+  "Delivered",
+  "Cancelled",
+  "Failed Delivery",
+];
+
+export function normalizeOrderStatus(rawStatus) {
+  const s = String(rawStatus || "").trim();
+  if (ORDER_STATUS_LIST.includes(s)) return s;
+  if (s === "pending_call") return "New";
+  if (s === "ready_tempo") return "Out for Delivery";
+  if (s === "delivered") return "Delivered";
+  return "New";
+}
+
+export function normalizeIncomingWebsiteOrder(raw) {
+  const today = getTodayIso();
+  const rawId = String(raw?.id || "").trim();
+  const id = rawId || `PA-${Date.now().toString().slice(-6)}`;
+  const nowIso = new Date().toISOString();
+  const status = normalizeOrderStatus(raw?.status);
+  const phone = cleanPhone10(raw?.phone || raw?._rawMeta?.phone || "");
+  const jars = Math.max(1, Math.min(2000, Math.round(Number(raw?.jars || raw?._rawMeta?.jars || 1))));
+  const amount = Math.max(0, Math.round(Number(raw?.amount || 0)));
+  const paymentMethod = String(raw?.paymentMethod || raw?._rawMeta?.paymentMethod || "Cash on Delivery").trim();
+
+  return {
+    ...raw,
+    id,
+    customerName: String(raw?.customerName || raw?._rawMeta?.name || "Customer").trim().slice(0, 100),
+    phone,
+    mode: String(raw?.mode || raw?._rawMeta?.mode || "delivery"),
+    modeLabel: String(raw?.modeLabel || "Delivery"),
+    address: String(raw?.address || raw?._rawMeta?.area || "Balidih").trim().slice(0, 240),
+    landmark: String(raw?.landmark || "").trim().slice(0, 240),
+    slot: String(raw?.slot || raw?._rawMeta?.instruction || "").trim().slice(0, 160),
+    gpsLink: String(raw?.gpsLink || "").trim().slice(0, 400),
+    jars,
+    amount,
+    paymentMethod,
+    paymentStatus: String(raw?.paymentStatus || (paymentMethod.toLowerCase().includes("cod") || paymentMethod.toLowerCase().includes("cash") ? "cod_pending" : "pending")),
+    paymentId: raw?.paymentId ? String(raw.paymentId) : null,
+    status,
+    isoDate: typeof raw?.isoDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.isoDate) ? raw.isoDate : today,
+    createdAt: String(raw?.createdAt || nowIso),
+    createdAtIso: String(raw?.createdAtIso || nowIso),
+    orderSource: String(raw?.orderSource || "website"),
+    khataLinked: Boolean(raw?.khataLinked),
+    khataCustomerId: raw?.khataCustomerId || null,
+    khataTxId: raw?.khataTxId || null,
+    deliveryVerification: raw?.deliveryVerification || null,
+    statusHistory: Array.isArray(raw?.statusHistory) && raw.statusHistory.length > 0
+      ? raw.statusHistory
+      : [{ status, at: nowIso, by: "website", note: "Order placed on website" }],
+  };
+}
+
+export async function saveWebsiteOrderToFirebase(rawOrder) {
+  const snap = await fetchAuthorizedFirebaseSnapshot();
+  if (!snap.ok) {
+    return { ok: false, error: snap.error || "Failed to read Firebase" };
+  }
+  const normalized = normalizeIncomingWebsiteOrder(rawOrder);
+  const existing = Array.isArray(snap.websiteOrders) ? snap.websiteOrders : [];
+
+  // Idempotent duplicate prevention by order ID
+  const already = existing.find((o) => o.id === normalized.id);
+  if (already) {
+    return { ok: true, duplicate: true, order: already };
+  }
+
+  const nextList = [normalized, ...existing].slice(0, 500);
+  const saved = await saveAdminFieldToFirebase("websiteOrdersJson", nextList);
+  if (!saved.ok) {
+    return { ok: false, error: saved.error || "Failed to persist order" };
+  }
+  return { ok: true, duplicate: false, order: normalized, updatedAt: saved.updatedAt };
 }
 
 function summarizeCustomerServer(cust) {
@@ -585,4 +670,61 @@ export function toolDraftFollowUpReminders(data, args = {}) {
       c.pendingEmptyJars > 0 ? ` aur *${c.pendingEmptyJars} khali jar* wapas karne hain` : ""
     }.\nUPI ID: ${upi}\nDhanyavaad!`,
   }));
+}
+
+export function toolGetOrdersIntelligence(data, args = {}) {
+  const today = getTodayIso();
+  const orders = Array.isArray(data.websiteOrders) ? data.websiteOrders : [];
+  const statusCounts = {
+    New: 0,
+    Confirmed: 0,
+    Preparing: 0,
+    "Out for Delivery": 0,
+    Delivered: 0,
+    Cancelled: 0,
+    "Failed Delivery": 0,
+  };
+
+  let placedToday = 0;
+  let deliveredToday = 0;
+  let verifiedWebsiteSales = 0;
+  let quotedPendingAmount = 0;
+
+  orders.forEach((o) => {
+    const st = normalizeOrderStatus(o.status);
+    statusCounts[st] = (statusCounts[st] || 0) + 1;
+    const iso = o.isoDate || today;
+    if (iso === today) placedToday += 1;
+    if (st === "Delivered") {
+      verifiedWebsiteSales += Number(o.deliveryVerification?.actualAmountPayable ?? o.amount ?? 0);
+      const verifiedIso = String(o.deliveryVerification?.verifiedAt || "").slice(0, 10) || iso;
+      if (verifiedIso === today) deliveredToday += 1;
+    } else if (st !== "Cancelled" && st !== "Failed Delivery") {
+      quotedPendingAmount += Number(o.amount || 0);
+    }
+  });
+
+  const pendingActive =
+    statusCounts.New + statusCounts.Confirmed + statusCounts.Preparing + statusCounts["Out for Delivery"];
+
+  return {
+    totalOrders: orders.length,
+    placedToday,
+    deliveredToday,
+    pendingActive,
+    statusCounts,
+    verifiedWebsiteSales,
+    quotedPendingAmount,
+    recentOrders: orders.slice(0, Math.min(10, Number(args.limit || 5))).map((o) => ({
+      id: o.id,
+      customerName: o.customerName,
+      phone: o.phone,
+      jars: o.jars,
+      amount: o.amount,
+      status: normalizeOrderStatus(o.status),
+      paymentMethod: o.paymentMethod,
+      isoDate: o.isoDate || today,
+      khataLinked: Boolean(o.khataLinked),
+    })),
+  };
 }

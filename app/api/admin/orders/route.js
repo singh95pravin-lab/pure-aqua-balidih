@@ -1,0 +1,333 @@
+import { logSecurityAudit, verifyAdminRequest } from "../_auth.js";
+import {
+  fetchAuthorizedFirebaseSnapshot,
+  getTodayIso,
+  ORDER_STATUS_LIST,
+  saveAdminFieldToFirebase,
+} from "../intelligence/tools.js";
+
+function cleanPhone10(raw) {
+  let digits = String(raw || "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+  else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+  return digits;
+}
+
+function nowStampIst() {
+  return new Date().toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+// Pure, testable helper for Delivery Verification -> Khata integration
+export function applyDeliveryVerification({ order, customers, payload }) {
+  if (!order) {
+    return { ok: false, status: 404, error: "Order not found." };
+  }
+  if (order.khataLinked || order.status === "Delivered") {
+    return {
+      ok: false,
+      status: 409,
+      error: "Order is already delivered and linked to Khata. Duplicate Khata entry blocked.",
+    };
+  }
+
+  const billId = `ORD-${order.id}`;
+  const duplicateInKhata = (customers || []).some((c) =>
+    (c.transactions || []).some((t) => t.id === billId || t.linkedOrderId === order.id)
+  );
+  if (duplicateInKhata) {
+    return {
+      ok: false,
+      status: 409,
+      error: `Khata transaction ${billId} already exists. Duplicate entry blocked.`,
+    };
+  }
+
+  const deliveredJars = Math.max(0, Math.round(Number(payload?.deliveredJars ?? order.jars ?? 0)));
+  const returnedEmptyJars = Math.max(0, Math.round(Number(payload?.returnedEmptyJars ?? 0)));
+  const damagedJars = Math.max(0, Math.round(Number(payload?.damagedJars ?? 0)));
+  const actualAmountPayable = Math.max(0, Math.round(Number(payload?.actualAmountPayable ?? order.amount ?? 0)));
+  const paymentReceived = Math.max(0, Math.round(Number(payload?.paymentReceived ?? 0)));
+  const paymentMode = String(payload?.paymentMode || "Cash").trim() || "Cash";
+  const deliveryNote = String(payload?.deliveryNote || "").trim().slice(0, 140);
+  const matchedCustomerId = String(payload?.matchedCustomerId || "").trim();
+
+  if (deliveredJars === 0 && actualAmountPayable === 0 && paymentReceived === 0) {
+    return {
+      ok: false,
+      status: 400,
+      error: "0 jars delivered and ₹0 payable. Please mark as 'Failed Delivery' instead.",
+    };
+  }
+
+  const today = getTodayIso();
+  const stamp = nowStampIst();
+  const nowIso = new Date().toISOString();
+
+  const billTx = {
+    id: billId,
+    linkedOrderId: order.id,
+    type: "bill",
+    amount: actualAmountPayable,
+    jarsGiven: deliveredJars,
+    jarsReturned: returnedEmptyJars,
+    damagedJars,
+    mode: paymentReceived >= actualAmountPayable && actualAmountPayable > 0 ? paymentMode : "Udhaar",
+    note: `Order #${order.id} (${order.modeLabel || "Delivery"})${damagedJars > 0 ? ` • ${damagedJars} damaged` : ""}${deliveryNote ? ` • ${deliveryNote}` : ""}`,
+    date: stamp,
+    isoDate: today,
+  };
+
+  const payTx =
+    paymentReceived > 0
+      ? {
+          id: `ORD-PAY-${order.id}`,
+          linkedOrderId: order.id,
+          type: "payment",
+          amount: paymentReceived,
+          jarsGiven: 0,
+          jarsReturned: 0,
+          mode: paymentMode,
+          note: `Payment for Order #${order.id} (${paymentMode})`,
+          date: stamp,
+          isoDate: today,
+        }
+      : null;
+
+  const newTxs = payTx ? [payTx, billTx] : [billTx];
+  const nextCustomers = [...(customers || [])];
+  const ordPhone = cleanPhone10(order.phone);
+
+  let targetIdx = -1;
+  if (matchedCustomerId && matchedCustomerId !== "NEW") {
+    targetIdx = nextCustomers.findIndex((c) => c.id === matchedCustomerId);
+  } else if (matchedCustomerId !== "NEW" && ordPhone) {
+    targetIdx = nextCustomers.findIndex((c) => cleanPhone10(c.phone) === ordPhone);
+  }
+
+  let targetCustomerId = "";
+  if (targetIdx >= 0) {
+    const existing = nextCustomers[targetIdx];
+    targetCustomerId = existing.id;
+    nextCustomers[targetIdx] = {
+      ...existing,
+      jarsWithCustomer: Math.max(0, Number(existing.jarsWithCustomer || 0) + deliveredJars - returnedEmptyJars),
+      transactions: [...newTxs, ...(existing.transactions || [])],
+    };
+  } else {
+    targetCustomerId = `KH-${Date.now().toString().slice(-6)}`;
+    const unitRate = deliveredJars > 0 ? Math.max(1, Math.round(actualAmountPayable / deliveredJars)) : 20;
+    nextCustomers.unshift({
+      id: targetCustomerId,
+      name: order.customerName || "Customer",
+      phone: ordPhone || "9798093596",
+      address: order.address || "Balidih",
+      category: order.mode === "bulk" ? "Event" : "Ghar",
+      defaultRate: unitRate,
+      jarsWithCustomer: Math.max(0, deliveredJars - returnedEmptyJars),
+      dueDate: "",
+      transactions: newTxs,
+    });
+  }
+
+  const remainingOutstanding = Math.max(0, actualAmountPayable - paymentReceived);
+  const updatedOrder = {
+    ...order,
+    status: "Delivered",
+    khataLinked: true,
+    khataCustomerId: targetCustomerId,
+    khataTxId: billTx.id,
+    paymentStatus:
+      actualAmountPayable > 0 && paymentReceived >= actualAmountPayable
+        ? "paid_verified"
+        : paymentReceived > 0
+        ? "partial_paid"
+        : "unpaid_udhaar",
+    deliveryVerification: {
+      deliveredJars,
+      returnedEmptyJars,
+      damagedJars,
+      actualAmountPayable,
+      paymentReceived,
+      remainingOutstanding,
+      paymentMode,
+      deliveryNote,
+      verifiedAt: nowIso,
+    },
+    statusHistory: [
+      ...(Array.isArray(order.statusHistory) ? order.statusHistory : []),
+      {
+        status: "Delivered",
+        at: nowIso,
+        by: "owner",
+        note: `Verified: ${deliveredJars} jars, Payable ₹${actualAmountPayable}, Received ₹${paymentReceived} (${paymentMode})`,
+      },
+    ],
+  };
+
+  return {
+    ok: true,
+    updatedOrder,
+    nextCustomers,
+    targetCustomerId,
+    billTxId: billTx.id,
+  };
+}
+
+export async function GET(request) {
+  const session = verifyAdminRequest(request);
+  if (!session.valid) {
+    return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+  const snap = await fetchAuthorizedFirebaseSnapshot();
+  if (!snap.ok) {
+    return Response.json({ ok: false, error: snap.error || "Firebase error" }, { status: 502 });
+  }
+  return Response.json({
+    ok: true,
+    orders: snap.websiteOrders || [],
+    customers: snap.customers || [],
+  });
+}
+
+export async function PATCH(request) {
+  const session = verifyAdminRequest(request);
+  if (!session.valid) {
+    return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ ok: false, error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const action = String(body?.action || "");
+  const orderId = String(body?.orderId || "").trim();
+  if (!orderId) {
+    return Response.json({ ok: false, error: "Missing orderId" }, { status: 400 });
+  }
+
+  const snap = await fetchAuthorizedFirebaseSnapshot();
+  if (!snap.ok) {
+    return Response.json({ ok: false, error: snap.error || "Firebase error" }, { status: 502 });
+  }
+
+  const orders = Array.isArray(snap.websiteOrders) ? [...snap.websiteOrders] : [];
+  const idx = orders.findIndex((o) => o.id === orderId);
+  if (idx < 0) {
+    return Response.json({ ok: false, error: `Order ${orderId} not found` }, { status: 404 });
+  }
+
+  const currentOrder = orders[idx];
+  const nowIso = new Date().toISOString();
+
+  if (action === "update_status") {
+    const nextStatus = String(body?.status || "").trim();
+    if (!ORDER_STATUS_LIST.includes(nextStatus) || nextStatus === "Delivered") {
+      return Response.json(
+        {
+          ok: false,
+          error:
+            nextStatus === "Delivered"
+              ? "Use 'Complete Delivery & Update Khata' verification to mark an order Delivered."
+              : "Invalid order status.",
+        },
+        { status: 400 }
+      );
+    }
+
+    orders[idx] = {
+      ...currentOrder,
+      status: nextStatus,
+      statusHistory: [
+        ...(Array.isArray(currentOrder.statusHistory) ? currentOrder.statusHistory : []),
+        { status: nextStatus, at: nowIso, by: "owner", note: String(body?.note || "").slice(0, 120) },
+      ],
+    };
+
+    const saved = await saveAdminFieldToFirebase("websiteOrdersJson", orders);
+    if (!saved.ok) {
+      return Response.json({ ok: false, error: saved.error || "Failed to update order" }, { status: 502 });
+    }
+    logSecurityAudit("admin_order_status_updated", { orderId, status: nextStatus });
+    return Response.json({ ok: true, order: orders[idx], orders });
+  }
+
+  if (action === "confirm_utr") {
+    orders[idx] = {
+      ...currentOrder,
+      paymentStatus: "paid_verified",
+      status: currentOrder.status === "New" ? "Confirmed" : currentOrder.status,
+      statusHistory: [
+        ...(Array.isArray(currentOrder.statusHistory) ? currentOrder.statusHistory : []),
+        { status: currentOrder.status === "New" ? "Confirmed" : currentOrder.status, at: nowIso, by: "owner", note: "UTR payment verified" },
+      ],
+    };
+    const saved = await saveAdminFieldToFirebase("websiteOrdersJson", orders);
+    if (!saved.ok) {
+      return Response.json({ ok: false, error: saved.error || "Failed to update order" }, { status: 502 });
+    }
+    logSecurityAudit("admin_order_utr_verified", { orderId });
+    return Response.json({ ok: true, order: orders[idx], orders });
+  }
+
+  if (action === "complete_delivery") {
+    const result = applyDeliveryVerification({
+      order: currentOrder,
+      customers: snap.customers || [],
+      payload: body,
+    });
+    if (!result.ok) {
+      return Response.json({ ok: false, error: result.error }, { status: result.status });
+    }
+
+    orders[idx] = result.updatedOrder;
+
+    // Persist Khata first, then Order; rollback Khata if Order save fails
+    const khataRes = await saveAdminFieldToFirebase("khataCustomersJson", result.nextCustomers);
+    if (!khataRes.ok) {
+      return Response.json({ ok: false, error: `Khata save failed: ${khataRes.error}` }, { status: 502 });
+    }
+    const orderRes = await saveAdminFieldToFirebase("websiteOrdersJson", orders);
+    if (!orderRes.ok) {
+      await saveAdminFieldToFirebase("khataCustomersJson", snap.customers || []);
+      return Response.json(
+        { ok: false, error: `Order save failed (Khata rolled back): ${orderRes.error}` },
+        { status: 502 }
+      );
+    }
+
+    logSecurityAudit("admin_delivery_completed_khata_linked", {
+      orderId,
+      khataCustomerId: result.targetCustomerId,
+      billTxId: result.billTxId,
+    });
+
+    return Response.json({
+      ok: true,
+      order: result.updatedOrder,
+      orders,
+      customers: result.nextCustomers,
+    });
+  }
+
+  if (action === "delete_order") {
+    const nextOrders = orders.filter((o) => o.id !== orderId);
+    const saved = await saveAdminFieldToFirebase("websiteOrdersJson", nextOrders);
+    if (!saved.ok) {
+      return Response.json({ ok: false, error: saved.error || "Failed to delete order" }, { status: 502 });
+    }
+    logSecurityAudit("admin_order_deleted", { orderId });
+    return Response.json({ ok: true, orders: nextOrders });
+  }
+
+  return Response.json({ ok: false, error: "Unsupported order action" }, { status: 400 });
+}

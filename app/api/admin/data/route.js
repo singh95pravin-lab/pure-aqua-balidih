@@ -1,4 +1,4 @@
-import { logSecurityAudit, verifyAdminRequest } from "../_auth";
+import { logSecurityAudit, verifyOwnerRequest } from "../_auth";
 import { fetchAuthorizedFirebaseSnapshot, saveAdminFieldToFirebase } from "../intelligence/tools";
 
 const ALLOWED_FIELDS = new Set([
@@ -10,9 +10,9 @@ const ALLOWED_FIELDS = new Set([
 ]);
 
 export async function GET(request) {
-  const session = verifyAdminRequest(request);
+  const session = verifyOwnerRequest(request);
   if (!session.valid) {
-    return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    return Response.json({ ok: false, error: session.error }, { status: session.status });
   }
 
   const snap = await fetchAuthorizedFirebaseSnapshot();
@@ -27,15 +27,16 @@ export async function GET(request) {
     archivedCustomers: snap.archivedCustomers || [],
     dailyDispatches: snap.dispatches,
     websiteOrders: snap.websiteOrders || [],
+    skipDeliveries: snap.skipDeliveries || [],
     siteSettings: snap.siteSettings,
     updatedAt: snap.updatedAt || "",
   });
 }
 
 export async function PATCH(request) {
-  const session = verifyAdminRequest(request);
+  const session = verifyOwnerRequest(request);
   if (!session.valid) {
-    return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    return Response.json({ ok: false, error: session.error }, { status: session.status });
   }
 
   let body;

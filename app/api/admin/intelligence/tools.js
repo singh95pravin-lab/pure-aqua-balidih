@@ -1,6 +1,5 @@
-const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "pure-aqua-balidih";
-const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || "AIzaSyBzz97oGxIOQAb3wKWUnqgEoTYVfQjr-sc";
-const DOC_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/settings/liveStatus`;
+import crypto from "node:crypto";
+import { getAdminFirestore } from "../../../../lib/firebaseAdmin.js";
 
 // Short-TTL in-memory snapshot cache (invalidated immediately on any write)
 const SNAPSHOT_CACHE_TTL_MS = 15_000;
@@ -92,107 +91,237 @@ function cleanPhone10(raw) {
   return digits;
 }
 
+async function readCollectionDocs(db, name) {
+  const snap = await db.collection(name).get();
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+async function syncCollectionArray(db, collectionName, items = [], idPrefix = "DOC") {
+  const existingSnap = await db.collection(collectionName).get();
+  const nextIds = new Set();
+  const ops = [];
+
+  (Array.isArray(items) ? items : []).forEach((item, idx) => {
+    const docId = String(item?.id || `${idPrefix}-${Date.now()}-${idx}`).replace(/[\/]/g, "_");
+    nextIds.add(docId);
+    const nextData = { ...item, id: docId };
+    if (collectionName === "khata_customers" && !nextData.qrToken) {
+      nextData.qrToken = crypto.randomBytes(16).toString("hex");
+    }
+    ops.push({ type: "set", ref: db.collection(collectionName).doc(docId), data: nextData });
+  });
+
+  existingSnap.docs.forEach((d) => {
+    if (!nextIds.has(d.id)) {
+      ops.push({ type: "delete", ref: d.ref });
+    }
+  });
+
+  // Firestore batch limit is 500 ops per commit
+  for (let i = 0; i < ops.length; i += 450) {
+    const batch = db.batch();
+    ops.slice(i, i + 450).forEach((op) => {
+      if (op.type === "set") batch.set(op.ref, op.data);
+      else batch.delete(op.ref);
+    });
+    await batch.commit();
+  }
+}
+
+async function migrateLegacyLiveStatusIfNeeded(db) {
+  const migrationRef = db.collection("config").doc("migrationState");
+  const migrationDoc = await migrationRef.get();
+  if (migrationDoc.exists && migrationDoc.data()?.legacyLiveStatusMigrated) {
+    return null;
+  }
+
+  const legacyDoc = await db.collection("settings").doc("liveStatus").get();
+  if (!legacyDoc.exists) {
+    return null;
+  }
+
+  const fields = legacyDoc.data() || {};
+  const customers = safeJsonParse(fields.khataCustomersJson, []);
+  const archivedCustomers = safeJsonParse(fields.archivedCustomersJson, []);
+  const dispatches = safeJsonParse(fields.dailyDispatchesJson, []);
+  const websiteOrders = safeJsonParse(fields.websiteOrdersJson, []);
+  const parentPlans = safeJsonParse(fields.parentPlansJson, []);
+  const expenses = safeJsonParse(fields.expensesJson, []);
+  const siteSettings = safeJsonParse(fields.siteSettingsJson, null);
+
+  if (Array.isArray(customers) && customers.length > 0) {
+    await syncCollectionArray(db, "khata_customers", customers, "KH");
+  }
+  if (Array.isArray(archivedCustomers) && archivedCustomers.length > 0) {
+    await syncCollectionArray(db, "khata_archived", archivedCustomers, "ARC");
+  }
+  if (Array.isArray(dispatches) && dispatches.length > 0) {
+    await syncCollectionArray(db, "daily_dispatches", dispatches, "DSP");
+  }
+  if (Array.isArray(websiteOrders) && websiteOrders.length > 0) {
+    await syncCollectionArray(db, "orders", websiteOrders, "PA");
+  }
+  if (Array.isArray(parentPlans) && parentPlans.length > 0) {
+    await syncCollectionArray(db, "parent_plans", parentPlans, "PP");
+  }
+  if (Array.isArray(expenses) && expenses.length > 0) {
+    await syncCollectionArray(db, "expenses", expenses, "EXP");
+  }
+  if (siteSettings && typeof siteSettings === "object") {
+    await db.collection("config").doc("publicSettings").set(siteSettings, { merge: true });
+  }
+
+  await migrationRef.set({
+    legacyLiveStatusMigrated: true,
+    migratedAt: new Date().toISOString(),
+  });
+
+  return {
+    customers: Array.isArray(customers) ? customers : [],
+    archivedCustomers: Array.isArray(archivedCustomers) ? archivedCustomers : [],
+    dispatches: Array.isArray(dispatches) ? dispatches : [],
+    websiteOrders: Array.isArray(websiteOrders) ? websiteOrders : [],
+    parentPlans: Array.isArray(parentPlans) ? parentPlans : [],
+    expenses: Array.isArray(expenses) ? expenses : [],
+    siteSettings: siteSettings && typeof siteSettings === "object" ? siteSettings : null,
+    updatedAt: fields.adminUpdatedAt || new Date().toISOString(),
+  };
+}
+
 export async function fetchAuthorizedFirebaseSnapshot(options = {}) {
   const bypassCache = Boolean(options?.bypassCache);
   const now = Date.now();
   if (!bypassCache && snapshotCache.value && now - snapshotCache.ts < SNAPSHOT_CACHE_TTL_MS) {
     return { ...snapshotCache.value, cacheHit: true };
   }
+
+  const adminInit = getAdminFirestore();
+  if (!adminInit.ok) {
+    return { ok: false, configured: false, error: adminInit.error };
+  }
+
   try {
-    const res = await fetch(`${DOC_URL}?key=${encodeURIComponent(FIREBASE_API_KEY)}`, {
-      method: "GET",
-      cache: "no-store",
-    });
+    const db = adminInit.db;
+    const [
+      publicSettingsDoc,
+      customers,
+      archivedCustomers,
+      dispatches,
+      websiteOrders,
+      parentPlans,
+      expenses,
+      allSkips,
+    ] = await Promise.all([
+      db.collection("config").doc("publicSettings").get(),
+      readCollectionDocs(db, "khata_customers"),
+      readCollectionDocs(db, "khata_archived"),
+      readCollectionDocs(db, "daily_dispatches"),
+      readCollectionDocs(db, "orders"),
+      readCollectionDocs(db, "parent_plans"),
+      readCollectionDocs(db, "expenses"),
+      readCollectionDocs(db, "skip_deliveries"),
+    ]);
+    const todayIso = getTodayIso();
+    const skipDeliveries = (Array.isArray(allSkips) ? allSkips : []).filter((s) => s.date === todayIso);
 
-    if (res.status === 404) {
-      const emptyVal = {
-        ok: true,
-        source: "firebase_empty",
-        customers: [],
-        archivedCustomers: [],
-        dispatches: [],
-        websiteOrders: [],
-        parentPlans: [],
-        expenses: [],
-        siteSettings: null,
-        updatedAt: "",
-      };
-      snapshotCache = { ts: now, value: emptyVal };
-      return { ...emptyVal, cacheHit: false };
+    const siteSettings = publicSettingsDoc.exists ? publicSettingsDoc.data() : null;
+    const isEmpty =
+      !siteSettings &&
+      customers.length === 0 &&
+      archivedCustomers.length === 0 &&
+      dispatches.length === 0 &&
+      websiteOrders.length === 0 &&
+      parentPlans.length === 0 &&
+      expenses.length === 0;
+
+    if (isEmpty) {
+      const migrated = await migrateLegacyLiveStatusIfNeeded(db);
+      if (migrated) {
+        const migratedVal = { ok: true, source: "firebase_live", ...migrated };
+        snapshotCache = { ts: now, value: migratedVal };
+        return { ...migratedVal, cacheHit: false };
+      }
     }
 
-    if (!res.ok) {
-      return { ok: false, error: `Firestore HTTP ${res.status}` };
-    }
-
-    const doc = await res.json();
-    const fields = doc?.fields || {};
-    const customers = safeJsonParse(fields.khataCustomersJson?.stringValue, []);
-    const archivedCustomers = safeJsonParse(fields.archivedCustomersJson?.stringValue, []);
-    const dispatches = safeJsonParse(fields.dailyDispatchesJson?.stringValue, []);
-    const websiteOrders = safeJsonParse(fields.websiteOrdersJson?.stringValue, []);
-    const parentPlans = safeJsonParse(fields.parentPlansJson?.stringValue, []);
-    const expenses = safeJsonParse(fields.expensesJson?.stringValue, []);
-    const siteSettings = safeJsonParse(fields.siteSettingsJson?.stringValue, null);
+    // Sort newest first where timestamps exist
+    websiteOrders.sort((a, b) => String(b.createdAtIso || "").localeCompare(String(a.createdAtIso || "")));
+    dispatches.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    expenses.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 
     const liveVal = {
       ok: true,
-      source: "firebase_live",
-      customers: Array.isArray(customers) ? customers : [],
-      archivedCustomers: Array.isArray(archivedCustomers) ? archivedCustomers : [],
-      dispatches: Array.isArray(dispatches) ? dispatches : [],
-      websiteOrders: Array.isArray(websiteOrders) ? websiteOrders : [],
-      parentPlans: Array.isArray(parentPlans) ? parentPlans : [],
-      expenses: Array.isArray(expenses) ? expenses : [],
-      siteSettings: siteSettings && typeof siteSettings === "object" ? siteSettings : null,
-      updatedAt: fields.adminUpdatedAt?.stringValue || "",
+      source: isEmpty ? "firebase_empty" : "firebase_live",
+      customers,
+      archivedCustomers,
+      dispatches,
+      websiteOrders,
+      parentPlans,
+      expenses,
+      skipDeliveries,
+      siteSettings,
+      updatedAt: siteSettings?.adminUpdatedAt || new Date().toISOString(),
     };
     snapshotCache = { ts: now, value: liveVal };
     return { ...liveVal, cacheHit: false };
   } catch (err) {
-    return { ok: false, error: err?.message || "Firestore network error" };
+    return { ok: false, error: err?.message || "Firestore Admin SDK error" };
   }
 }
 
 export async function saveVerifiedExpenseToFirebase(expensesList) {
-  const nowIso = new Date().toISOString();
-  const url =
-    `${DOC_URL}?updateMask.fieldPaths=expensesJson` +
-    `&updateMask.fieldPaths=adminUpdatedAt&key=${encodeURIComponent(FIREBASE_API_KEY)}`;
+  const adminInit = getAdminFirestore();
+  if (!adminInit.ok) return { ok: false, error: adminInit.error };
+  try {
+    await syncCollectionArray(adminInit.db, "expenses", expensesList, "EXP");
+    invalidateFirebaseSnapshotCache();
+    return { ok: true, updatedAt: new Date().toISOString() };
+  } catch (err) {
+    return { ok: false, error: err?.message || "Failed to save expenses" };
+  }
+}
 
-  const res = await fetch(url, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      fields: {
-        expensesJson: { stringValue: JSON.stringify(expensesList) },
-        adminUpdatedAt: { stringValue: nowIso },
-      },
-    }),
-  });
-  if (res.ok) invalidateFirebaseSnapshotCache();
-  return res.ok ? { ok: true, updatedAt: nowIso } : { ok: false, error: `HTTP ${res.status}` };
+export async function saveParentPlanToFirebase(planRecord) {
+  const adminInit = getAdminFirestore();
+  if (!adminInit.ok) return { ok: false, error: adminInit.error };
+  try {
+    const docId = String(planRecord?.id || `PP-${Date.now()}`).replace(/[\/]/g, "_");
+    await adminInit.db.collection("parent_plans").doc(docId).set({ ...planRecord, id: docId });
+    invalidateFirebaseSnapshotCache();
+    return { ok: true, id: docId };
+  } catch (err) {
+    return { ok: false, error: err?.message || "Failed to save parent plan" };
+  }
 }
 
 export async function saveAdminFieldToFirebase(fieldName, value) {
-  const serialized = typeof value === "string" ? value : JSON.stringify(value);
-  const nowIso = new Date().toISOString();
-  const url =
-    `${DOC_URL}?updateMask.fieldPaths=${encodeURIComponent(fieldName)}` +
-    `&updateMask.fieldPaths=adminUpdatedAt&key=${encodeURIComponent(FIREBASE_API_KEY)}`;
+  const adminInit = getAdminFirestore();
+  if (!adminInit.ok) return { ok: false, error: adminInit.error };
 
-  const res = await fetch(url, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      fields: {
-        [fieldName]: { stringValue: serialized },
-        adminUpdatedAt: { stringValue: nowIso },
-      },
-    }),
-  });
-  if (res.ok) invalidateFirebaseSnapshotCache();
-  return res.ok ? { ok: true, updatedAt: nowIso } : { ok: false, error: `HTTP ${res.status}` };
+  const db = adminInit.db;
+  const nowIso = new Date().toISOString();
+
+  try {
+    if (fieldName === "khataCustomersJson") {
+      await syncCollectionArray(db, "khata_customers", value, "KH");
+    } else if (fieldName === "archivedCustomersJson") {
+      await syncCollectionArray(db, "khata_archived", value, "ARC");
+    } else if (fieldName === "dailyDispatchesJson") {
+      await syncCollectionArray(db, "daily_dispatches", value, "DSP");
+    } else if (fieldName === "websiteOrdersJson") {
+      await syncCollectionArray(db, "orders", value, "PA");
+    } else if (fieldName === "siteSettingsJson" && value && typeof value === "object") {
+      const clean = { ...value, adminUpdatedAt: nowIso };
+      delete clean.adminPin;
+      await db.collection("config").doc("publicSettings").set(clean, { merge: true });
+    } else {
+      return { ok: false, error: `Unsupported fieldName: ${fieldName}` };
+    }
+
+    invalidateFirebaseSnapshotCache();
+    return { ok: true, updatedAt: nowIso };
+  } catch (err) {
+    return { ok: false, error: err?.message || "Firestore write failed" };
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -515,7 +644,9 @@ export function normalizeIncomingWebsiteOrder(raw) {
     isoDate: typeof raw?.isoDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.isoDate) ? raw.isoDate : today,
     createdAt: String(raw?.createdAt || nowIso),
     createdAtIso: String(raw?.createdAtIso || nowIso),
-    orderSource: String(raw?.orderSource || "website"),
+    orderSource: String(raw?.orderSource || (raw?.qrToken ? "qr_sticker" : "website")),
+    referredBy: raw?.referredBy ? String(raw.referredBy).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) : null,
+    qrToken: raw?.qrToken ? String(raw.qrToken).slice(0, 64) : null,
     khataLinked: Boolean(raw?.khataLinked),
     khataCustomerId: raw?.khataCustomerId || null,
     khataTxId: raw?.khataTxId || null,

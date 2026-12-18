@@ -1,9 +1,10 @@
-import crypto from "crypto";
+import crypto from "node:crypto";
+import { getAdminFirestore } from "../../../lib/firebaseAdmin.js";
 
 export const SESSION_COOKIE_NAME = "pure_aqua_admin_session";
 const SESSION_TTL_SEC = 8 * 60 * 60; // 8 hours
 
-// Ephemeral fallback per server process if ADMIN_SESSION_SECRET is not set (never a static hardcoded string)
+// Ephemeral fallback per server process if ADMIN_SESSION_SECRET is not set
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString("hex");
 
 // Brute-force protection: max 5 failed attempts per 15 min per IP
@@ -11,8 +12,77 @@ const LOGIN_FAILURES = new Map();
 const MAX_FAILS = 5;
 const LOCK_WINDOW_MS = 15 * 60 * 1000;
 
+let securityConfigCache = { ts: 0, value: null };
+const SECURITY_CACHE_TTL_MS = 10_000;
+
 function getSessionSecret() {
   return String(process.env.ADMIN_SESSION_SECRET || "").trim() || EPHEMERAL_SECRET;
+}
+
+function getBoxKey() {
+  const seed = String(process.env.ADMIN_SESSION_SECRET || process.env.FIREBASE_SERVICE_ACCOUNT_JSON || EPHEMERAL_SECRET);
+  return crypto.createHash("sha256").update(`${seed}|pure_aqua_driver_pin_box`).digest();
+}
+
+export function encryptDriverPin(plainPin) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", getBoxKey(), iv);
+  const enc = Buffer.concat([cipher.update(String(plainPin), "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("base64url")}.${tag.toString("base64url")}.${enc.toString("base64url")}`;
+}
+
+export function decryptDriverPin(payload) {
+  if (!payload || typeof payload !== "string") return "";
+  try {
+    const [ivB64, tagB64, encB64] = payload.split(".");
+    if (!ivB64 || !tagB64 || !encB64) return "";
+    const decipher = crypto.createDecipheriv("aes-256-gcm", getBoxKey(), Buffer.from(ivB64, "base64url"));
+    decipher.setAuthTag(Buffer.from(tagB64, "base64url"));
+    const dec = Buffer.concat([decipher.update(Buffer.from(encB64, "base64url")), decipher.final()]);
+    return dec.toString("utf8");
+  } catch {
+    return "";
+  }
+}
+
+export function invalidateSecurityConfigCache() {
+  securityConfigCache = { ts: 0, value: null };
+}
+
+export async function getSecurityConfigFromFirestore() {
+  const now = Date.now();
+  if (securityConfigCache.value && now - securityConfigCache.ts < SECURITY_CACHE_TTL_MS) {
+    return securityConfigCache.value;
+  }
+  const adminInit = getAdminFirestore();
+  if (!adminInit.ok) return null;
+  try {
+    const doc = await adminInit.db.collection("config").doc("security").get();
+    const data = doc.exists ? doc.data() : null;
+    securityConfigCache = { ts: now, value: data || {} };
+    return securityConfigCache.value;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveSecurityConfigToFirestore(patch) {
+  const adminInit = getAdminFirestore();
+  if (!adminInit.ok) {
+    return { ok: false, error: adminInit.error || "Firebase Admin SDK is not configured." };
+  }
+  try {
+    const nextPatch = {
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    await adminInit.db.collection("config").doc("security").set(nextPatch, { merge: true });
+    invalidateSecurityConfigCache();
+    return { ok: true, updatedAt: nextPatch.updatedAt };
+  } catch (err) {
+    return { ok: false, error: err?.message || "Failed to save security config." };
+  }
 }
 
 export function getClientIp(request) {
@@ -57,6 +127,18 @@ function timingSafeMatch(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+export function createSaltedPinHash(pin) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(String(pin), salt, 32).toString("hex");
+  return { salt, hash };
+}
+
+export function verifySaltedPin(pin, expectedHash, salt) {
+  if (!expectedHash || !salt) return false;
+  const candidate = crypto.scryptSync(String(pin), String(salt), 32).toString("hex");
+  return timingSafeMatch(candidate, String(expectedHash));
+}
+
 export function verifyOwnerPin(candidatePin) {
   const pin = String(candidatePin || "").trim();
   const expectedHash = String(process.env.ADMIN_PIN_HASH || "").trim().toLowerCase();
@@ -68,7 +150,6 @@ export function verifyOwnerPin(candidatePin) {
   if (!pin || pin.length < 4 || pin.length > 32) {
     return { configured: true, valid: false };
   }
-
   if (expectedHash) {
     const candidateHash = crypto.createHash("sha256").update(pin).digest("hex");
     return { configured: true, valid: timingSafeMatch(candidateHash, expectedHash) };
@@ -76,17 +157,57 @@ export function verifyOwnerPin(candidatePin) {
   return { configured: true, valid: timingSafeMatch(pin, expectedPlain) };
 }
 
-export function createSessionToken() {
+export async function verifyOwnerPinAsync(candidatePin) {
+  const pin = String(candidatePin || "").trim();
+  const sec = await getSecurityConfigFromFirestore();
+  if (sec && sec.ownerPinHash && sec.ownerPinSalt) {
+    if (!pin || pin.length < 4 || pin.length > 32) {
+      return { configured: true, valid: false, source: "firestore" };
+    }
+    return {
+      configured: true,
+      valid: verifySaltedPin(pin, sec.ownerPinHash, sec.ownerPinSalt),
+      source: "firestore",
+    };
+  }
+  const envCheck = verifyOwnerPin(pin);
+  return { ...envCheck, source: "env" };
+}
+
+export async function verifyDriverPinAsync(candidatePin) {
+  const pin = String(candidatePin || "").trim();
+  const sec = await getSecurityConfigFromFirestore();
+  if (!sec || !sec.driverPinEnabled) {
+    return { enabled: false, valid: false };
+  }
+  if (!pin || pin.length < 4 || pin.length > 32) {
+    return { enabled: true, valid: false };
+  }
+  if (sec.driverPinHash && sec.driverPinSalt) {
+    return {
+      enabled: true,
+      valid: verifySaltedPin(pin, sec.driverPinHash, sec.driverPinSalt),
+    };
+  }
+  const envDriver = String(process.env.DRIVER_PIN || "").trim();
+  if (envDriver) {
+    return { enabled: true, valid: timingSafeMatch(pin, envDriver) };
+  }
+  return { enabled: true, valid: false };
+}
+
+export function createSessionToken(role = "owner") {
+  const safeRole = role === "driver" ? "driver" : "owner";
   const nowSec = Math.floor(Date.now() / 1000);
   const payload = {
-    role: "owner",
+    role: safeRole,
     iat: nowSec,
     exp: nowSec + SESSION_TTL_SEC,
     jti: crypto.randomBytes(12).toString("hex"),
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const sig = crypto.createHmac("sha256", getSessionSecret()).update(encoded).digest("base64url");
-  return { token: `${encoded}.${sig}`, expiresAt: payload.exp * 1000 };
+  return { token: `${encoded}.${sig}`, role: safeRole, expiresAt: payload.exp * 1000 };
 }
 
 export function verifySessionToken(token) {
@@ -100,10 +221,14 @@ export function verifySessionToken(token) {
   try {
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
     const nowSec = Math.floor(Date.now() / 1000);
-    if (payload?.role !== "owner" || typeof payload?.exp !== "number" || payload.exp <= nowSec) {
+    if (
+      (payload?.role !== "owner" && payload?.role !== "driver") ||
+      typeof payload?.exp !== "number" ||
+      payload.exp <= nowSec
+    ) {
       return { valid: false };
     }
-    return { valid: true, expiresAt: payload.exp * 1000 };
+    return { valid: true, role: payload.role, expiresAt: payload.exp * 1000 };
   } catch {
     return { valid: false };
   }
@@ -127,6 +252,25 @@ export function verifyAdminRequest(request) {
   const cookies = parseCookies(request);
   const token = cookies[SESSION_COOKIE_NAME];
   return verifySessionToken(token);
+}
+
+export function verifyOwnerRequest(request) {
+  const session = verifyAdminRequest(request);
+  if (!session.valid) {
+    return { valid: false, status: 401, error: "Unauthorized" };
+  }
+  if (session.role !== "owner") {
+    return { valid: false, status: 403, error: "Forbidden: Owner access required" };
+  }
+  return session;
+}
+
+export function verifyDriverOrOwnerRequest(request) {
+  const session = verifyAdminRequest(request);
+  if (!session.valid) {
+    return { valid: false, status: 401, error: "Unauthorized" };
+  }
+  return session;
 }
 
 export function buildSessionCookieHeader(request, token, maxAgeSec = SESSION_TTL_SEC) {

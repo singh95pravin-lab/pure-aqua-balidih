@@ -5,6 +5,7 @@ export const DEFAULT_SITE_SETTINGS = {
   ownerName: "Jeeshan Ali",
   phone: "9798093596",
   upiId: "Q607690620@ybl",
+  fssaiNumber: "",
 
   // Hero Offer Banner (Admin can toggle & write any festival/promo offer)
   offerEnabled: false,
@@ -15,7 +16,7 @@ export const DEFAULT_SITE_SETTINGS = {
   heroSlogan: "Saaf Paani, Sahi Daam — Pure Aqua Balidih ka Naam!",
   servingBadge: "📍 Currently Serving in Balidih & Nearby Areas",
   heroSubText:
-    "Balidih ke ghar, dukaan aur har tarah ke party-function ke liye rozana fresh aur thanda 20L RO jar — seedhe plant se bharwayein ya Tempo se ghar mangwayein.",
+    "Balidih ke ghar, dukaan aur har tarah ke party-function ke liye rozana fresh aur shuddh 20L RO jar — seedhe plant se bharwayein ya Tempo se ghar mangwayein.",
 
   // Live Rates & Discount % Control
   plantPickupRate: 10,

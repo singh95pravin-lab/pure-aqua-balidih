@@ -1,9 +1,9 @@
-import { verifyAdminRequest } from "../_auth";
+import { verifyOwnerRequest } from "../_auth";
 
 export async function POST(request) {
-  const session = verifyAdminRequest(request);
+  const session = verifyOwnerRequest(request);
   if (!session.valid) {
-    return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    return Response.json({ ok: false, error: session.error }, { status: session.status });
   }
 
   const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || "").trim();

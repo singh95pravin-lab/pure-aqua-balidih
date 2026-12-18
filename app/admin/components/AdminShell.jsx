@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Droplets,
   ExternalLink,
   Lock,
   Menu,
+  Moon,
   Phone,
+  Sun,
   Waves,
   X,
 } from "lucide-react";
@@ -22,6 +24,27 @@ export default function AdminShell({
   children,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    try {
+      setDarkMode(localStorage.getItem("pure_aqua_admin_dark_v1") === "1");
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
+
+  function toggleDarkMode() {
+    setDarkMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("pure_aqua_admin_dark_v1", next ? "1" : "0");
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  }
 
   const activeItem = navItems.find((item) => item.key === activeTab) || navItems[0];
   const phoneDisplay = siteSettings.phone || "9798093596";
@@ -39,19 +62,19 @@ export default function AdminShell({
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white px-4 py-5">
+    <div className="flex h-full flex-col justify-between bg-white px-4 py-5 dark:bg-slate-900">
       <div>
         {/* Brand */}
-        <div className="flex items-center justify-between gap-2 px-1 pb-5 border-b border-slate-100">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-1 pb-5 dark:border-slate-800">
           <a href="/" className="flex items-center gap-3 min-w-0">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-sky-600 to-cyan-500 text-white shadow-sm shadow-sky-600/25">
               <Droplets className="size-5" />
             </span>
             <span className="min-w-0">
-              <strong className="block truncate text-sm font-black tracking-tight text-slate-900">
+              <strong className="block truncate text-sm font-black tracking-tight text-slate-900 dark:text-white">
                 {siteSettings.brandTitle || "Pure Aqua"}
               </strong>
-              <small className="block truncate text-[11px] font-semibold text-sky-700">
+              <small className="block truncate text-[11px] font-semibold text-sky-700 dark:text-cyan-400">
                 Admin Console
               </small>
             </span>
@@ -144,7 +167,8 @@ export default function AdminShell({
   );
 
   return (
-    <div className="min-h-screen bg-slate-50/80 text-slate-900">
+    <div className={darkMode ? "dark" : ""}>
+    <div className="min-h-screen bg-slate-50/80 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       {/* Mobile Drawer Overlay */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
@@ -152,7 +176,7 @@ export default function AdminShell({
             className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] border-r border-slate-200 bg-white shadow-2xl">
+          <aside className="relative z-10 w-72 max-w-[85vw] border-r border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             {sidebarContent}
           </aside>
         </div>
@@ -160,35 +184,45 @@ export default function AdminShell({
 
       <div className="flex min-h-screen">
         {/* Desktop Fixed Sidebar */}
-        <aside className="hidden w-64 shrink-0 border-r border-slate-200/80 bg-white lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto">
+        <aside className="hidden w-64 shrink-0 border-r border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto">
           {sidebarContent}
         </aside>
 
         {/* Main Area */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top Bar */}
-          <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+          <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
             <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setMobileOpen(true)}
                   aria-label="Open menu"
-                  className="grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 lg:hidden"
+                  className="grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 lg:hidden"
                 >
                   <Menu className="size-4" />
                 </button>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-cyan-400">
                     {siteSettings.brandTitle || "Pure Aqua"} · {siteSettings.ownerName || "Jeeshan Ali"}
                   </p>
-                  <p className="truncate text-sm font-extrabold text-slate-900 sm:text-base">
+                  <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white sm:text-base">
                     {activeItem?.label || "Overview"}
                   </p>
                 </div>
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleDarkMode}
+                  aria-label={darkMode ? "Switch to Light Mode" : "Switch to Night Hisab Mode"}
+                  title={darkMode ? "Light Mode" : "Night Hisab Mode"}
+                  className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-slate-700"
+                >
+                  {darkMode ? <Sun className="size-4" /> : <Moon className="size-4" />}
+                </button>
+
                 <span
                   className={`hidden items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold sm:inline-flex ${statusPill.cls}`}
                 >
@@ -200,7 +234,7 @@ export default function AdminShell({
                   href="/"
                   target="_blank"
                   rel="noreferrer"
-                  className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:border-sky-200 hover:bg-sky-50/50 hover:text-sky-900 sm:inline-flex"
+                  className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:border-sky-200 hover:bg-sky-50/50 hover:text-sky-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:inline-flex"
                 >
                   <ExternalLink className="size-3.5" />
                   Live Site
@@ -209,7 +243,7 @@ export default function AdminShell({
                 <button
                   type="button"
                   onClick={onLock}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-950 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-sky-900"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-950 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-sky-900 dark:bg-cyan-600 dark:hover:bg-cyan-500"
                 >
                   <Lock className="size-3.5" />
                   <span className="hidden sm:inline">Lock Panel</span>
@@ -224,6 +258,7 @@ export default function AdminShell({
           </main>
         </div>
       </div>
+    </div>
     </div>
   );
 }

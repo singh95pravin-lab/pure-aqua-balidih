@@ -4,16 +4,22 @@ import {
   clearFailedLogins,
   createSessionToken,
   getClientIp,
+  getSecurityConfigFromFirestore,
   logSecurityAudit,
   recordFailedLogin,
   verifyAdminRequest,
-  verifyOwnerPin,
+  verifyDriverPinAsync,
+  verifyOwnerPinAsync,
+  verifyOwnerRequest,
 } from "../_auth";
 
 export async function GET(request) {
   const session = verifyAdminRequest(request);
+  const sec = await getSecurityConfigFromFirestore();
   const pinConfigured = Boolean(
-    String(process.env.ADMIN_PIN_HASH || "").trim() || String(process.env.ADMIN_PIN || "").trim()
+    (sec && sec.ownerPinHash && sec.ownerPinSalt) ||
+      String(process.env.ADMIN_PIN_HASH || "").trim() ||
+      String(process.env.ADMIN_PIN || "").trim()
   );
 
   if (!session.valid) {
@@ -22,6 +28,7 @@ export async function GET(request) {
   return Response.json({
     ok: true,
     authenticated: true,
+    role: session.role,
     pinConfigured,
     expiresAt: session.expiresAt,
   });
@@ -63,11 +70,11 @@ export async function POST(request) {
   }
 
   if (action === "verify_pin") {
-    const session = verifyAdminRequest(request);
-    if (!session.valid) {
-      return Response.json({ ok: false, error: "Unauthorized session" }, { status: 401 });
+    const ownerSession = verifyOwnerRequest(request);
+    if (!ownerSession.valid) {
+      return Response.json({ ok: false, error: ownerSession.error }, { status: ownerSession.status });
     }
-    const check = verifyOwnerPin(body?.pin);
+    const check = await verifyOwnerPinAsync(body?.pin);
     if (!check.configured) {
       return Response.json(
         { ok: false, error: "Server ADMIN_PIN is not configured." },
@@ -84,9 +91,30 @@ export async function POST(request) {
     return Response.json({ ok: true, verified: true });
   }
 
-  // Login action
-  const check = verifyOwnerPin(body?.pin);
-  if (!check.configured) {
+  // Dual-role Login: Owner PIN first, then Driver PIN (if enabled)
+  const ownerCheck = await verifyOwnerPinAsync(body?.pin);
+  if (ownerCheck.configured && ownerCheck.valid) {
+    clearFailedLogins(ip);
+    const { token, expiresAt } = createSessionToken("owner");
+    logSecurityAudit("admin_login_success", { ip, role: "owner", source: ownerCheck.source });
+    return Response.json(
+      { ok: true, authenticated: true, role: "owner", expiresAt },
+      { headers: { "Set-Cookie": buildSessionCookieHeader(request, token) } }
+    );
+  }
+
+  const driverCheck = await verifyDriverPinAsync(body?.pin);
+  if (driverCheck.enabled && driverCheck.valid) {
+    clearFailedLogins(ip);
+    const { token, expiresAt } = createSessionToken("driver");
+    logSecurityAudit("admin_login_success", { ip, role: "driver" });
+    return Response.json(
+      { ok: true, authenticated: true, role: "driver", expiresAt },
+      { headers: { "Set-Cookie": buildSessionCookieHeader(request, token) } }
+    );
+  }
+
+  if (!ownerCheck.configured && !driverCheck.enabled) {
     return Response.json(
       {
         ok: false,
@@ -96,22 +124,7 @@ export async function POST(request) {
     );
   }
 
-  if (!check.valid) {
-    recordFailedLogin(ip);
-    logSecurityAudit("admin_login_failed", { ip });
-    return Response.json({ ok: false, error: "Invalid owner PIN." }, { status: 401 });
-  }
-
-  clearFailedLogins(ip);
-  const { token, expiresAt } = createSessionToken();
-  logSecurityAudit("admin_login_success", { ip });
-
-  return Response.json(
-    { ok: true, authenticated: true, expiresAt },
-    {
-      headers: {
-        "Set-Cookie": buildSessionCookieHeader(request, token),
-      },
-    }
-  );
+  recordFailedLogin(ip);
+  logSecurityAudit("admin_login_failed", { ip });
+  return Response.json({ ok: false, error: "Galat PIN. Sahi Owner ya Driver PIN daalein." }, { status: 401 });
 }

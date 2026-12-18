@@ -1,4 +1,4 @@
-import { verifyAdminRequest } from "../_auth";
+import { verifyOwnerRequest } from "../_auth";
 import { reasonBusinessQuery } from "./agent";
 import {
   fetchAuthorizedFirebaseSnapshot,
@@ -240,272 +240,10 @@ async function callGeminiWithTools({ query, history, data, apiKey }) {
   throw new Error("Exceeded maximum tool-call rounds");
 }
 
-function runStructuredAnalystFallback(query, data) {
-  const q = query.toLowerCase();
-  const disclosures = [
-    "Server-side GEMINI_API_KEY is not configured yet — running deterministic server-side analytics on live Firebase data.",
-  ];
-  if (data.source !== "firebase_live") {
-    disclosures.push(`Data source: ${data.source}`);
-  }
-
-  // 0. Read-only Voice Navigation Commands
-  let navigateTo = null;
-  if ((q.includes("open") || q.includes("kholo") || q.includes("dikhao")) && q.includes("order")) {
-    navigateTo = "orders";
-  } else if ((q.includes("open") || q.includes("kholo")) && q.includes("khata")) {
-    navigateTo = "khata";
-  } else if ((q.includes("open") || q.includes("kholo")) && q.includes("dispatch")) {
-    navigateTo = "dispatch";
-  } else if ((q.includes("open") || q.includes("kholo")) && q.includes("command")) {
-    navigateTo = "command";
-  }
-
-  // 0b. Website Orders Queries
-  if (q.includes("order") || q.includes("aaye") || q.includes("deliver") || q.includes("pending")) {
-    if (!q.includes("udhaar") && !q.includes("overdue") && !q.includes("baaki")) {
-      const ord = toolGetOrdersIntelligence(data, { limit: 6 });
-      const recentLines = ord.recentOrders.length > 0
-        ? ord.recentOrders
-            .map((o) => `• #${o.id} ${o.customerName}: ${o.jars} jars (${money(o.amount)}) · Status: ${o.status}`)
-            .join("\n")
-        : "No website orders recorded yet.";
-      return {
-        mode: "deterministic_server",
-        navigateTo,
-        headline: `Website Orders Intelligence (${ord.totalOrders} Total)`,
-        dateRange: "Today & Cumulative Website Orders",
-        replyText: `Today: ${ord.placedToday} order(s) placed on website, ${ord.deliveredToday} order(s) delivered & verified. Currently ${ord.pendingActive} order(s) are active/pending (New: ${ord.statusCounts.New}, Confirmed: ${ord.statusCounts.Confirmed}, Preparing: ${ord.statusCounts.Preparing}, Out for Delivery: ${ord.statusCounts["Out for Delivery"]}). Verified Website Sales (Delivered only): ${money(ord.verifiedWebsiteSales)}.\n\nRecent Orders:\n${recentLines}`,
-        metrics: [
-          { label: "Placed Today", value: `${ord.placedToday}`, sub: `${ord.totalOrders} total` },
-          { label: "Delivered Today", value: `${ord.deliveredToday}`, sub: `${ord.statusCounts.Delivered} total delivered` },
-          { label: "Pending Active", value: `${ord.pendingActive}`, sub: `${ord.statusCounts.New} New · ${ord.statusCounts["Out for Delivery"]} Out` },
-          { label: "Verified Sales", value: money(ord.verifiedWebsiteSales), sub: "Delivered orders only" },
-        ],
-        explanation: "Orders Placed ≠ Sales. Sales count only orders verified as Delivered & linked to Khata.",
-        disclosures,
-        recommendations: [
-          ord.pendingActive > 0
-            ? `Process ${ord.pendingActive} pending order(s) in Website Orders and verify delivery before Khata entry.`
-            : "All website orders are processed.",
-        ],
-        followUpDrafts: [],
-      };
-    }
-  }
-
-  // 1. Customer specific lookup
-  const custMatches = toolGetCustomerIntelligence(data, { query: q, limit: 5 });
-  const isSpecificCustomer =
-    custMatches.totalMatched > 0 &&
-    !q.includes("all") &&
-    !q.includes("sabhi") &&
-    !q.includes("overdue") &&
-    !q.includes("briefing");
-
-  if (isSpecificCustomer) {
-    const c = custMatches.customers[0];
-    return {
-      mode: "deterministic_server",
-      headline: `Customer Intelligence: ${c.name}`,
-      dateRange: "All Recorded Transactions",
-      replyText: `${c.name} (+91 ${c.phone}) ka total bill ${money(c.totalBill)} hai aur abhi tak ${money(
-        c.totalPaid
-      )} jama hua hai. Pending Udhaar (Receivable): ${money(c.due)}. Market mein ${
-        c.pendingEmptyJars
-      } khali jars baaki hain (${c.totalJarsDelivered} delivered − ${c.emptyJarsReturned} returned). Last payment: ${
-        c.lastPaymentDate
-      }.`,
-      metrics: [
-        { label: "Total Billed", value: money(c.totalBill), sub: "Khata bills" },
-        { label: "Total Collected", value: money(c.totalPaid), sub: `${c.paymentCount} payments` },
-        { label: "Outstanding Due", value: money(c.due), sub: c.isOverdue ? `${c.overdueDays}d overdue` : "Current" },
-        { label: "Pending Empty Jars", value: `${c.pendingEmptyJars} Jars`, sub: `${c.totalJarsDelivered} del − ${c.emptyJarsReturned} ret` },
-      ],
-      explanation: "Receivable = Total Bill − Total Paid. Empty Jar Balance = Jars Delivered − Empty Jars Returned.",
-      disclosures,
-      recommendations:
-        c.due > 0
-          ? [`Send a WhatsApp payment reminder for ${money(c.due)} (requires owner approval).`]
-          : ["Account is settled; monitor empty jar return on next delivery."],
-      followUpDrafts: c.due > 0 ? toolDraftFollowUpReminders(data, { customerIds: [c.id] }) : [],
-    };
-  }
-
-  // 2. Profit / Expense / Financial Summary
-  if (
-    q.includes("profit") ||
-    q.includes("expense") ||
-    q.includes("kharch") ||
-    q.includes("munafa") ||
-    q.includes("kamai") ||
-    q.includes("revenue") ||
-    q.includes("collection") ||
-    q.includes("aaj") ||
-    q.includes("month") ||
-    q.includes("mahine")
-  ) {
-    const range = q.includes("month") || q.includes("mahine")
-      ? "month"
-      : q.includes("week") || q.includes("hafte")
-      ? "7d"
-      : q.includes("yesterday") || q.includes("kal")
-      ? "yesterday"
-      : "today";
-    const fin = toolGetFinancialSummary(data, { range });
-    if (!fin.verifiedExpensesAvailable) {
-      disclosures.push("Verified cost/expense records are not logged for this period, so Net Profit cannot be calculated.");
-    }
-    return {
-      mode: "deterministic_server",
-      headline: `Financial Intelligence (${fin.dateRange})`,
-      dateRange: fin.dateRange,
-      replyText: `${fin.dateRange} mein Khata Sales (Billed) ${money(
-        fin.salesBilledKhata
-      )} aur Khata Collection ${money(fin.collectionsKhata)} hai. Daily Dispatch se ${money(
-        fin.collectionsDispatch
-      )} (Cash: ${money(fin.dispatchCash)}, UPI: ${money(
-        fin.dispatchUpi
-      )}) collect hua. Total Market Receivables (All-time Udhaar): ${money(fin.totalReceivablesAllTime)}. ${
-        fin.verifiedExpensesAvailable
-          ? `Verified Expenses: ${money(fin.totalVerifiedExpenses)} → Net Profit: ${money(fin.profitAmount)}.`
-          : "Profit calculation ke liye verified expenses log karna zaroori hai."
-      }`,
-      metrics: [
-        { label: "Sales (Billed)", value: money(fin.salesBilledKhata), sub: `${fin.billCount} bills` },
-        { label: "Collections (Khata)", value: money(fin.collectionsKhata), sub: `${fin.paymentCount} payments` },
-        { label: "Collections (Dispatch)", value: money(fin.collectionsDispatch), sub: `Cash + UPI` },
-        { label: "Market Receivables", value: money(fin.totalReceivablesAllTime), sub: "Total pending udhaar" },
-      ],
-      explanation: `Sales = sum of bills; Collections = sum of payments; Receivables = cumulative (Bill − Paid). ${
-        fin.verifiedExpensesAvailable ? "Profit = Verified Revenue − Verified Expenses." : "Profit undisclosed (no verified expense logs)."
-      }`,
-      disclosures,
-      recommendations: [
-        fin.verifiedExpensesAvailable
-          ? "Review expense categories and compare cash vs UPI collection ratio."
-          : "Log plant electricity, diesel, and staff expenses in Verified Expenses below to unlock exact profit calculation.",
-      ],
-      followUpDrafts: [],
-    };
-  }
-
-  // 3. Jar intelligence
-  if (q.includes("jar") || q.includes("khali") || q.includes("empty") || q.includes("bottle")) {
-    const jars = toolGetJarIntelligence(data);
-    const holdersList = jars.topJarHolders.filter((h) => h.pendingEmpty > 0);
-    const holdersBreakdown = holdersList.length > 0
-      ? holdersList
-          .map((h) => `• ${h.name} (+91 ${h.phone}): ${h.pendingEmpty} pending (${h.delivered} delivered − ${h.returned} returned)`)
-          .join("\n")
-      : "No customers currently hold pending empty jars.";
-
-    return {
-      mode: "deterministic_server",
-      headline: "Jar Circulation & Customer-Wise Market Balance",
-      dateRange: "Current Cumulative Balance",
-      replyText: `Total ${jars.totalPendingEmptyJarsInMarket} empty 20L RO jars are currently pending in the market across ${jars.customersHoldingJars} customer(s). Dispatch records show ${jars.dispatchCumulativeEmptyShortage} empty jar shortage (${jars.dispatchLeakageEntries} leakage entries).\n\nCustomer-wise breakdown:\n${holdersBreakdown}`,
-      metrics: [
-        { label: "Market Empty Jars", value: `${jars.totalPendingEmptyJarsInMarket} Jars`, sub: `${jars.customersHoldingJars} customers` },
-        { label: "Dispatch Jar Shortage", value: `${jars.dispatchCumulativeEmptyShortage} Jars`, sub: `${jars.dispatchLeakageEntries} leakage entries` },
-        {
-          label: "Top Holder",
-          value: jars.topJarHolders[0] ? `${jars.topJarHolders[0].name}` : "None",
-          sub: jars.topJarHolders[0] ? `${jars.topJarHolders[0].pendingEmpty} jars` : "",
-        },
-        { label: "Unusual Jar Records", value: `${jars.unusualJarRecords.length}`, sub: "Returned > Delivered" },
-      ],
-      explanation: "Pending Empty Jars = Total Jars Delivered − Total Empty Jars Returned per customer.",
-      disclosures,
-      recommendations: [
-        jars.topJarHolders[0]
-          ? `Prioritize empty jar recovery from ${jars.topJarHolders[0].name} (${jars.topJarHolders[0].pendingEmpty} jars).`
-          : "Jar circulation looks balanced.",
-      ],
-      followUpDrafts: [],
-    };
-  }
-
-  // 4. Overdue / Follow-up / Reminder
-  if (q.includes("overdue") || q.includes("udhaar") || q.includes("follow") || q.includes("reminder") || q.includes("due")) {
-    const overdue = toolGetCustomerIntelligence(data, { filter: "overdue", limit: 10 });
-    const dueAll = toolGetCustomerIntelligence(data, { filter: "due", limit: 10 });
-    const drafts = toolDraftFollowUpReminders(data);
-    const listToShow = overdue.customers.length > 0 ? overdue.customers : dueAll.customers;
-    const customerLines = listToShow.length > 0
-      ? listToShow
-          .map(
-            (c) =>
-              `• ${c.name} (+91 ${c.phone}): ${money(c.due)} due${
-                c.isOverdue ? ` (${c.overdueDays}d overdue)` : ""
-              } · ${c.pendingEmptyJars} empty jars · Last payment: ${c.lastPaymentDate}`
-          )
-          .join("\n")
-      : "No overdue or pending customer balances found.";
-
-    return {
-      mode: "deterministic_server",
-      headline: `Overdue & Receivables Intelligence (${overdue.totalMatched} Overdue)`,
-      dateRange: "As of Today",
-      replyText: `Currently ${overdue.totalMatched} customer(s) are overdue and ${dueAll.totalMatched} customer(s) have pending balances. Highest pending account: ${
-        dueAll.customers[0] ? `${dueAll.customers[0].name} (${money(dueAll.customers[0].due)})` : "None"
-      }.\n\nCustomer-wise details:\n${customerLines}`,
-      metrics: dueAll.customers.slice(0, 4).map((c) => ({
-        label: c.name,
-        value: money(c.due),
-        sub: c.isOverdue ? `${c.overdueDays}d overdue · ${c.pendingEmptyJars} jars` : `${c.pendingEmptyJars} jars`,
-      })),
-      explanation: "Overdue = Customer due > ₹0 and dueDate <= today. Ranked by highest outstanding amount.",
-      disclosures,
-      recommendations: ["Review and approve the WhatsApp reminder drafts below before sending."],
-      followUpDrafts: drafts,
-    };
-  }
-
-  // 5. Default: Full Daily Briefing
-  const brief = toolGetDailyBriefing(data);
-  const cmp = toolGetHistoricalComparison(data);
-  const topOverdueText = brief.overdueTop.length > 0
-    ? brief.overdueTop.map((c) => `${c.name} (${money(c.due)})`).join(", ")
-    : "None";
-
-  return {
-    mode: "deterministic_server",
-    headline: `Daily Executive Briefing (${brief.date})`,
-    dateRange: `Today (${brief.date}) & ${brief.monthSummary.dateRange}`,
-    replyText: `Today (${brief.date}): Khata Sales (Billed) is ${money(brief.todaySummary.salesBilledKhata)} and Khata Collection is ${money(
-      brief.todaySummary.collectionsKhata
-    )} (Yesterday collection: ${money(cmp.todayVsYesterday.yesterdayCollected)}). Daily Dispatch collected ${money(
-      brief.todaySummary.collectionsDispatch
-    )}.\nTotal Market Receivables: ${money(brief.todaySummary.totalReceivablesAllTime)} (${
-      brief.overdueCustomersCount
-    } overdue: ${topOverdueText}).\nMarket Empty Jars: ${brief.jarsSummary.totalPendingMarket} jars pending (${
-      brief.jarsSummary.dispatchLeakageEntries
-    } dispatch leakage alerts).`,
-    metrics: [
-      { label: "Today's Billed", value: money(brief.todaySummary.salesBilledKhata), sub: `${brief.todaySummary.billCount} bills` },
-      { label: "Today's Collected", value: money(brief.todaySummary.collectionsKhata), sub: `Dispatch: ${money(brief.todaySummary.collectionsDispatch)}` },
-      { label: "Market Receivables", value: money(brief.todaySummary.totalReceivablesAllTime), sub: `${brief.overdueCustomersCount} overdue` },
-      { label: "Market Empty Jars", value: `${brief.jarsSummary.totalPendingMarket} Jars`, sub: `${brief.jarsSummary.dispatchEmptyShortage} dispatch shortage` },
-    ],
-    explanation: "Aggregated from live Firestore settings/liveStatus (khataCustomersJson & dailyDispatchesJson).",
-    disclosures,
-    recommendations: [
-      brief.overdueCustomersCount > 0
-        ? `Follow up with ${brief.overdueCustomersCount} overdue customer(s) today.`
-        : "No overdue accounts today.",
-      brief.jarsSummary.dispatchLeakageEntries > 0
-        ? `Investigate ${brief.jarsSummary.dispatchLeakageEntries} Daily Dispatch leakage alert(s).`
-        : "All Daily Dispatch tallies are clear.",
-    ],
-    followUpDrafts: toolDraftFollowUpReminders(data),
-  };
-}
-
 async function loadAuthorizedContext(request, body = null) {
-  const session = verifyAdminRequest(request);
+  const session = verifyOwnerRequest(request);
   if (!session.valid) {
-    return { error: Response.json({ ok: false, error: "Unauthorized" }, { status: 401 }) };
+    return { error: Response.json({ ok: false, error: session.error }, { status: session.status }) };
   }
   const dbStart = Date.now();
   const snap = await fetchAuthorizedFirebaseSnapshot();
@@ -558,9 +296,9 @@ export async function POST(request) {
     return Response.json({ ok: false, error: "Too many requests. Please wait a minute." }, { status: 429 });
   }
 
-  const session = verifyAdminRequest(request);
+  const session = verifyOwnerRequest(request);
   if (!session.valid) {
-    return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    return Response.json({ ok: false, error: session.error }, { status: session.status });
   }
 
   let body;
@@ -627,15 +365,48 @@ export async function POST(request) {
   const reasonStart = Date.now();
   const reasoned = reasonBusinessQuery(query, data, context);
   const reasoningLatencyMs = Date.now() - reasonStart;
+
+  const geminiApiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || "").trim();
+  const shouldTryGemini =
+    Boolean(geminiApiKey) &&
+    (body?.preferGemini === true || reasoned.response?.intent === "general_business");
+
+  let finalResponse = reasoned.response;
+  let aiModelLatencyMs = 0;
+
+  if (shouldTryGemini) {
+    const aiStart = Date.now();
+    try {
+      const geminiResult = await callGeminiWithTools({
+        query,
+        history: body?.history,
+        data,
+        apiKey: geminiApiKey,
+      });
+      aiModelLatencyMs = Date.now() - aiStart;
+      if (geminiResult && geminiResult.answer) {
+        finalResponse = {
+          ...reasoned.response,
+          ...geminiResult,
+          mode: "gemini_with_tools",
+        };
+      }
+    } catch {
+      aiModelLatencyMs = Date.now() - aiStart;
+      // Gracefully keep fast deterministic reasoned.response
+    }
+  }
+
   const totalLatencyMs = Date.now() - totalStart;
 
   return Response.json({
     ok: true,
-    ...reasoned.response,
+    ...finalResponse,
     nextContext: reasoned.nextContext,
     telemetry: {
       dbLatencyMs,
       reasoningLatencyMs,
+      aiModelLatencyMs,
       totalLatencyMs,
       cacheHit,
       dataUpdatedAt: data.updatedAt || null,

@@ -34,8 +34,8 @@ const OFFER_PRESETS = [
   },
   {
     label: "☀️ Garmi Offer",
-    tag: "❄️ CHILLED OFFER",
-    text: "Garmi Special: Thanda & Meetha 20L RO Jar seedhe ghar ke gate par!",
+    tag: "💧 PURE RO OFFER",
+    text: "Garmi Special: Shuddh & Fresh 20L RO Jar seedhe ghar ke gate par!",
   },
   {
     label: "🙏 Chhath / Puja",
@@ -485,6 +485,19 @@ export default function SiteControl({ settings, onChangeSettings, onResetDemoKha
               className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-sky-500"
             />
           </div>
+        </div>
+
+        <div className="mt-4">
+          <label className="block text-xs font-bold text-slate-700">
+            FSSAI Registration No. (Optional — blank chhodne par Lab Report mein hide rahega)
+          </label>
+          <input
+            type="text"
+            value={draft.fssaiNumber || ""}
+            onChange={(e) => updateField("fssaiNumber", e.target.value)}
+            placeholder="e.g. 21124010000123 (khali chhodein agar nahi hai)"
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-sky-500"
+          />
         </div>
 
         <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">

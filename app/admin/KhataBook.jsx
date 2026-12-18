@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { generateCustomerQrStickerDataUrl } from "../../components/admin/KhataQrBill";
+import KhataStats from "../../components/admin/KhataStats";
 import {
   AiAssistantPanel,
   DataHealthPanel,
@@ -216,7 +218,7 @@ export function createSampleCustomers() {
           jarsGiven: 92,
           jarsReturned: 88,
           mode: "Udhaar",
-          note: "Chilled RO jars + function extra",
+          note: "20L RO jars + function extra",
           date: "05 Dec, 04:45 pm",
         },
         {
@@ -627,6 +629,11 @@ export default function KhataBook({
   // QR + Bill Image Share Modal State
   const [qrShareModal, setQrShareModal] = useState(null);
   const [showMyQrModal, setShowMyQrModal] = useState(false);
+  const [qrStickerModal, setQrStickerModal] = useState(null);
+  const [billingQueueOpen, setBillingQueueOpen] = useState(false);
+  const [billingQueueIndex, setBillingQueueIndex] = useState(0);
+  const [billingQueueSentIds, setBillingQueueSentIds] = useState([]);
+  const [mobilePassbookOpen, setMobilePassbookOpen] = useState(false);
 
   // Intelligence views & traceable adjustment state
   const [khataView, setKhataView] = useState("ledger"); // ledger | summary | followup | health | assistant
@@ -1092,6 +1099,7 @@ export default function KhataBook({
       address,
       category: formState.category,
       defaultRate: Math.max(1, Number(formState.defaultRate) || 20),
+      jarSecurityDeposit: Math.max(0, Number(formState.jarSecurityDeposit || 0)),
       jarsWithCustomer: Math.max(0, jarsGiven - jarsReturned),
       dueDate: formState.dueDate || "",
       transactions: txs,
@@ -1477,6 +1485,17 @@ export default function KhataBook({
           </button>
           <button
             type="button"
+            onClick={() => {
+              setBillingQueueIndex(0);
+              setBillingQueueSentIds([]);
+              setBillingQueueOpen(true);
+            }}
+            className="rounded-xl border border-amber-300/50 bg-amber-400/20 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur transition hover:bg-amber-400/35"
+          >
+            ⚡ Month-End Billing Queue
+          </button>
+          <button
+            type="button"
             onClick={() => setShowMyQrModal(true)}
             className="rounded-xl border border-cyan-300/40 bg-cyan-500/20 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur transition hover:bg-cyan-500/35"
           >
@@ -1496,33 +1515,7 @@ export default function KhataBook({
       </div>
 
       {/* 4 Unique Khata KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <article className="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-rose-600">Lena Hai (Total Baaki)</p>
-          <p className="mt-2 text-3xl font-black text-rose-700">{money(totals.totalDue)}</p>
-          <p className="mt-2 text-xs text-slate-500">{totals.dueCount} customers par udhaar baaki</p>
-        </article>
-
-        <article className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Total Jama (Vasooli)</p>
-          <p className="mt-2 text-3xl font-black text-emerald-700">{money(totals.totalPaid)}</p>
-          <p className="mt-2 text-xs text-slate-500">Ab tak kul cash / UPI jama</p>
-        </article>
-
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Kul Karobar (Total Bill)</p>
-          <p className="mt-2 text-3xl font-black text-slate-900">{money(totals.totalBill)}</p>
-          <p className="mt-2 text-xs text-slate-500">{customers.length} total khata accounts</p>
-        </article>
-
-        <article className="rounded-2xl border border-sky-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Total Empty Jars Pending in Market</p>
-          <p className="mt-2 text-3xl font-black text-sky-800">{totals.totalJarsOut} Jars</p>
-          <p className="mt-2 text-xs text-slate-500">
-            {firebaseStatus === "connected" ? "🔥 Firebase Synced" : "Delivered − Returned balance"}
-          </p>
-        </article>
-      </div>
+      <KhataStats totals={totals} totalCustomers={customers.length} firebaseStatus={firebaseStatus} />
 
       {/* Intelligence Mode Switcher (Keeps familiar Ledger as default) */}
       <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-sky-200/80 bg-white p-1.5 shadow-xs">
@@ -1792,7 +1785,10 @@ export default function KhataBook({
               return (
                 <article
                   key={customer.id}
-                  onClick={() => setSelectedId(customer.id)}
+                  onClick={() => {
+                    setSelectedId(customer.id);
+                    setMobilePassbookOpen(true);
+                  }}
                   className={`cursor-pointer p-4 transition ${
                     isSelected ? "bg-cyan-50/80 ring-1 ring-inset ring-cyan-200" : "hover:bg-slate-50"
                   }`}
@@ -1881,7 +1877,32 @@ export default function KhataBook({
                     <button
                       type="button"
                       onClick={() => {
+                        let token = String(customer.qrToken || "").trim();
+                        if (!/^[a-f0-9]{16,64}$/i.test(token)) {
+                          const bytes = new Uint8Array(16);
+                          window.crypto.getRandomValues(bytes);
+                          token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+                          setCustomers((prev) =>
+                            prev.map((c) => (c.id === customer.id ? { ...c, qrToken: token } : c))
+                          );
+                        }
+                        const { qrUrl, dataUrl } = generateCustomerQrStickerDataUrl(customer, token, siteSettings);
+                        setQrStickerModal({
+                          customer,
+                          qrToken: token,
+                          qrUrl,
+                          dataUrl,
+                        });
+                      }}
+                      className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800 hover:bg-sky-100"
+                    >
+                      🏷️ Jar QR Sticker
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
                         setSelectedId(customer.id);
+                        setMobilePassbookOpen(true);
                         setQuickTx({ type: "payment", amount: summary.due > 0 ? String(summary.due) : "", jars: "", mode: "UPI", note: "" });
                       }}
                       className="rounded-lg border border-cyan-200 bg-white px-2.5 py-1 text-xs font-bold text-cyan-800 hover:bg-cyan-50"
@@ -1892,6 +1913,7 @@ export default function KhataBook({
                       type="button"
                       onClick={() => {
                         setSelectedId(customer.id);
+                        setMobilePassbookOpen(true);
                         setQuickTx({ type: "bill", amount: String(customer.defaultRate || 20), jars: "1", mode: "Udhaar", note: "" });
                       }}
                       className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50"
@@ -1919,8 +1941,45 @@ export default function KhataBook({
           </div>
         </section>
 
-        {/* Right Column: Selected Customer Passbook & Quick Entry */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        {/* Right Column (Desktop) / Slide-Up Bottom Sheet (Mobile < xl): Selected Customer Passbook & Quick Entry */}
+        <div
+          className={`${
+            mobilePassbookOpen
+              ? "fixed inset-0 z-50 flex flex-col justify-end bg-slate-950/55 backdrop-blur-xs xl:static xl:block xl:bg-transparent xl:backdrop-blur-none"
+              : "hidden xl:block"
+          }`}
+          onClick={() => {
+            if (mobilePassbookOpen) setMobilePassbookOpen(false);
+          }}
+        >
+        <section
+          onClick={(e) => e.stopPropagation()}
+          className="max-h-[90vh] overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:p-5 xl:max-h-none xl:rounded-2xl xl:shadow-sm"
+        >
+          {selectedEntry && (
+            <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex items-center justify-between border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 xl:hidden">
+              <div className="min-w-0">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">Passbook</span>
+                <h4 className="truncate text-sm font-black text-slate-900 dark:text-white">{selectedEntry.customer.name}</h4>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <a
+                  href={`tel:+91${selectedEntry.customer.phone}`}
+                  className="rounded-xl bg-sky-50 px-3 py-2 text-xs font-extrabold text-sky-800 ring-1 ring-sky-200"
+                >
+                  📞 Call
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setMobilePassbookOpen(false)}
+                  className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-700"
+                  aria-label="Close Passbook"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          )}
           {selectedEntry ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
@@ -2273,6 +2332,7 @@ export default function KhataBook({
             <div className="py-16 text-center text-slate-500">Kisi customer ko chunein ya naya manual khata banayein.</div>
           )}
         </section>
+        </div>
       </div>
         </>
       )}
@@ -2648,6 +2708,155 @@ export default function KhataBook({
           </div>
         </div>
       )}
+
+      {/* Printable Customer QR Sticker Modal */}
+      {qrStickerModal && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-sky-700 px-5 py-4 text-white">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-sky-200">1-Tap Reorder Sticker</p>
+                <h3 className="text-base font-black">{qrStickerModal.customer?.name}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrStickerModal(null)}
+                className="grid size-8 place-items-center rounded-lg bg-white/15 text-sm font-bold hover:bg-white/25"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="space-y-3 p-5 text-center">
+              <img
+                src={qrStickerModal.dataUrl}
+                alt={`QR Sticker for ${qrStickerModal.customer?.name}`}
+                className="mx-auto w-full max-w-[260px] rounded-2xl border border-slate-200 shadow-sm"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={qrStickerModal.dataUrl}
+                  download={`PureAqua-QR-${(qrStickerModal.customer?.name || "Customer").replace(/[^a-z0-9]+/gi, "-")}.png`}
+                  className="flex items-center justify-center rounded-xl bg-sky-600 py-2.5 text-xs font-extrabold text-white hover:bg-sky-700"
+                >
+                  📥 Download PNG
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const win = window.open("", "_blank", "width=460,height=640");
+                    if (win) {
+                      win.document.write(`<html><body style="margin:0;display:grid;place-items:center;"><img src="${qrStickerModal.dataUrl}" style="max-width:340px;" onload="window.print()" /></body></html>`);
+                      win.document.close();
+                    }
+                  }}
+                  className="flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-extrabold text-slate-800 hover:bg-slate-100"
+                >
+                  🖨️ Print Sticker
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Month-End "Ek Saath Bill Bhejo" Batch WhatsApp Billing Queue */}
+      {billingQueueOpen && (() => {
+        const dueList = customerRows.filter((r) => r.summary.due > 0);
+        const total = dueList.length;
+        const current = dueList[billingQueueIndex] || null;
+        return (
+          <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/60 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
+              <div className="flex items-center justify-between bg-gradient-to-r from-sky-800 to-cyan-700 px-5 py-4 text-white">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-200">Ek Saath Bill Bhejo</p>
+                  <h3 className="text-base font-black">⚡ Month-End Billing Queue</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBillingQueueOpen(false)}
+                  className="grid size-8 place-items-center rounded-lg bg-white/15 text-sm font-bold hover:bg-white/25"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="p-5">
+                {!current ? (
+                  <div className="py-6 text-center">
+                    <p className="text-base font-black text-emerald-700">🎉 Sabhi {total} due customers complete!</p>
+                    <p className="mt-1 text-xs font-semibold text-slate-500">
+                      Sent: {billingQueueSentIds.length} customer(s)
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setBillingQueueOpen(false)}
+                      className="mt-4 rounded-xl bg-sky-600 px-5 py-2.5 text-xs font-black text-white"
+                    >
+                      Done
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between text-xs font-extrabold text-slate-500">
+                      <span>Customer {billingQueueIndex + 1} of {total}</span>
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800">
+                        Sent: {billingQueueSentIds.length}
+                      </span>
+                    </div>
+
+                    <div className="rounded-2xl border border-sky-100 bg-sky-50/70 p-4">
+                      <h4 className="text-lg font-black text-slate-900">{current.customer.name}</h4>
+                      <p className="text-xs font-semibold text-slate-500">
+                        +91 {current.customer.phone} • {current.customer.address}
+                      </p>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <div className="rounded-xl bg-white p-2.5">
+                          <span className="block text-[10px] font-bold uppercase text-slate-400">Due Amount</span>
+                          <strong className="text-lg font-black text-rose-600">{money(current.summary.due)}</strong>
+                        </div>
+                        <div className="rounded-xl bg-white p-2.5">
+                          <span className="block text-[10px] font-bold uppercase text-slate-400">Pending Jars</span>
+                          <strong className="text-lg font-black text-sky-700">{current.summary.pendingEmptyJars} jars</strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    <a
+                      href={buildWhatsappMessage(current.customer, current.summary, siteSettings)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 text-sm font-black text-white shadow-sm hover:bg-emerald-700"
+                    >
+                      💬 Send WhatsApp Bill
+                    </a>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBillingQueueSentIds((prev) => [...prev, current.customer.id]);
+                          setBillingQueueIndex((i) => i + 1);
+                        }}
+                        className="rounded-xl bg-sky-600 py-2.5 text-xs font-black text-white hover:bg-sky-700"
+                      >
+                        ✓ Mark Sent &amp; Next
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBillingQueueIndex((i) => i + 1)}
+                        className="rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100"
+                      >
+                        Skip →
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

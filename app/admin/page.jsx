@@ -20,12 +20,17 @@ import {
   Radio,
   ReceiptText,
   RefreshCw,
+  ShieldCheck,
   SlidersHorizontal,
   Truck,
+  Wallet,
 } from "lucide-react";
 import { DEFAULT_SITE_SETTINGS, loadSiteSettings, SETTINGS_STORAGE_KEY } from "../site-config";
 import AdminShell from "./components/AdminShell";
-import { PageHeader, SectionCard, StatCard } from "./components/AdminUI";
+import { AdminSkeletonLoader, PageHeader, SectionCard, StatCard } from "./components/AdminUI";
+import DriverDeliveryView from "./components/DriverDeliveryView";
+import ExpensesProfitPanel, { JarAssetAndRoWidgets } from "./components/ExpensesProfitPanel";
+import SecuritySettingsPanel from "./components/SecuritySettingsPanel";
 import OverviewCharts from "./components/OverviewCharts";
 import OrdersManager from "./components/OrdersManager";
 import OwnerCommandCenter from "./components/OwnerCommandCenter";
@@ -64,6 +69,7 @@ const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
 export default function AdminPage() {
   const [unlocked, setUnlocked] = useState(false);
+  const [authRole, setAuthRole] = useState("owner");
   const [authChecking, setAuthChecking] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
   const [pin, setPin] = useState("");
@@ -72,6 +78,7 @@ export default function AdminPage() {
   const [customers, setCustomers] = useState([]);
   const [archivedCustomers, setArchivedCustomers] = useState([]);
   const [dispatches, setDispatches] = useState([]);
+  const [skipDeliveries, setSkipDeliveries] = useState([]);
   const [firebaseStatus, setFirebaseStatus] = useState("connecting"); // connecting | connected | offline
   const [tempo, setTempo] = useState({ mode: "auto", message: "", tds: 78 });
   const [siteSettings, setSiteSettings] = useState(DEFAULT_SITE_SETTINGS);
@@ -91,7 +98,10 @@ export default function AdminPage() {
     fetch("/api/admin/auth", { method: "GET", credentials: "same-origin", cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
-        if (active && d?.authenticated) setUnlocked(true);
+        if (active && d?.authenticated) {
+          setAuthRole(d?.role === "driver" ? "driver" : "owner");
+          setUnlocked(true);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -103,7 +113,7 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    if (!unlocked) return;
+    if (!unlocked || authRole !== "owner") return;
     let initialCustomers = [];
     const demoAlreadyCleared = (() => {
       try {
@@ -201,6 +211,9 @@ export default function AdminPage() {
           localStorage.setItem(DISPATCH_KEY, JSON.stringify(snap.dailyDispatches));
         } catch { /* Ignore quota error */ }
       }
+      if (Array.isArray(snap.skipDeliveries)) {
+        setSkipDeliveries(snap.skipDeliveries);
+      }
     });
 
     const syncOrders = (event) => {
@@ -264,6 +277,7 @@ export default function AdminPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.authenticated) {
+        setAuthRole(data?.role === "driver" ? "driver" : "owner");
         setUnlocked(true);
         setPin("");
         setLoginError("");
@@ -290,6 +304,7 @@ export default function AdminPage() {
       // Ignore network error on logout
     }
     setUnlocked(false);
+    setAuthRole("owner");
     setPin("");
   }
 
@@ -505,7 +520,7 @@ export default function AdminPage() {
           </p>
 
           <label htmlFor="admin-pin" className="mt-6 block text-xs font-bold uppercase tracking-wider text-slate-600">
-            Owner PIN
+            Owner / Driver PIN
           </label>
           <div className="relative mt-2">
             <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
@@ -544,6 +559,10 @@ export default function AdminPage() {
     );
   }
 
+  if (authRole === "driver") {
+    return <DriverDeliveryView onLogout={handleLogout} />;
+  }
+
   const navItems = [
     {
       key: "command",
@@ -561,6 +580,11 @@ export default function AdminPage() {
       key: "khata",
       label: "Khata Book",
       icon: BookOpen,
+    },
+    {
+      key: "expenses",
+      label: "Expenses & Profit",
+      icon: Wallet,
     },
     {
       key: "intelligence",
@@ -591,6 +615,11 @@ export default function AdminPage() {
       label: "Settings & Site",
       icon: SlidersHorizontal,
     },
+    {
+      key: "security",
+      label: "Security & PIN",
+      icon: ShieldCheck,
+    },
   ];
 
   return (
@@ -603,6 +632,10 @@ export default function AdminPage() {
       tdsValue={tempo.tds}
       onLock={handleLogout}
     >
+      {firebaseStatus === "connecting" && customers.length === 0 && orders.length === 0 ? (
+        <AdminSkeletonLoader />
+      ) : (
+        <>
       {tab === "command" && (
         <OwnerCommandCenter
           customers={customers}
@@ -677,6 +710,22 @@ export default function AdminPage() {
 
           {/* Real-data Analytics Charts */}
           <OverviewCharts customers={customers} dispatches={dispatches} orders={orders} />
+
+          {/* Market Jar Asset Meter & RO Maintenance Counter */}
+          <JarAssetAndRoWidgets
+            customers={customers}
+            siteSettings={siteSettings}
+            onResetRoCounter={(totalJarsSold) => {
+              const next = {
+                ...siteSettings,
+                roLastResetJars: totalJarsSold,
+                roLastResetDate: new Date().toISOString().slice(0, 10),
+              };
+              setSiteSettings(next);
+              try { localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next)); } catch {}
+              saveFirebaseAdminField("siteSettingsJson", next);
+            }}
+          />
 
           {/* Smart Repeat Alert */}
           <SectionCard
@@ -910,19 +959,45 @@ export default function AdminPage() {
       )}
 
       {tab === "dispatch" && (
-        <DailyDispatch
-          dispatches={dispatches}
-          onSaveDispatch={handleSaveDispatch}
-          onDeleteDispatch={handleDeleteDispatch}
-          siteSettings={siteSettings}
-          firebaseStatus={firebaseStatus}
-        />
+        <div className="space-y-4">
+          {skipDeliveries.length > 0 && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full bg-amber-200/80 px-2.5 py-0.5 text-xs font-extrabold text-amber-950">
+                  ⏸️ SKIPPED TODAY ({skipDeliveries.length})
+                </span>
+                <span className="text-xs font-bold text-amber-900">
+                  In customers ne aaj paani skip kiya hai — Driver route par inke ghar na rukein:
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {skipDeliveries.map((s) => (
+                  <span key={s.id} className="rounded-xl border border-amber-200 bg-white px-3 py-1 text-xs font-bold text-slate-800">
+                    {s.customerName || "Customer"} (+91 {s.phone}){s.area ? ` • ${s.area}` : ""} — {s.reason}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          <DailyDispatch
+            dispatches={dispatches}
+            onSaveDispatch={handleSaveDispatch}
+            onDeleteDispatch={handleDeleteDispatch}
+            siteSettings={siteSettings}
+            firebaseStatus={firebaseStatus}
+          />
+        </div>
       )}
 
       {tab === "siteControl" && (
         <SiteControl
           settings={siteSettings}
-          onChangeSettings={setSiteSettings}
+          onChangeSettings={(nextSettings) => {
+            setSiteSettings(nextSettings);
+            saveFirebaseAdminField("siteSettingsJson", nextSettings).then((r) => {
+              if (r.ok) setFirebaseStatus("connected");
+            });
+          }}
           onResetDemoKhata={handleResetDemoKhata}
           onClearAllOrders={handleClearAllOrders}
         />
@@ -941,6 +1016,25 @@ export default function AdminPage() {
         />
       )}
 
+      {tab === "expenses" && (
+        <ExpensesProfitPanel
+          customers={customers}
+          siteSettings={siteSettings}
+          onResetRoCounter={(totalJarsSold) => {
+            const next = {
+              ...siteSettings,
+              roLastResetJars: totalJarsSold,
+              roLastResetDate: new Date().toISOString().slice(0, 10),
+            };
+            setSiteSettings(next);
+            try { localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next)); } catch {}
+            saveFirebaseAdminField("siteSettingsJson", next);
+          }}
+        />
+      )}
+
+      {tab === "security" && <SecuritySettingsPanel />}
+
       {tab === "intelligence" && (
         <PureAquaIntelligence
           customers={customers}
@@ -954,6 +1048,7 @@ export default function AdminPage() {
         <OrdersManager
           orders={orders}
           customers={customers}
+          skipDeliveries={skipDeliveries}
           onOrdersChange={persistOrders}
           onCustomersChange={persistCustomers}
           onRefreshOrders={refreshOrdersFromServer}
@@ -1078,6 +1173,8 @@ export default function AdminPage() {
             </SectionCard>
           </div>
         </div>
+      )}
+        </>
       )}
     </AdminShell>
   );

@@ -1,4 +1,4 @@
-import { saveWebsiteOrderToFirebase } from "../admin/intelligence/tools";
+import { fetchAuthorizedFirebaseSnapshot, saveWebsiteOrderToFirebase } from "../admin/intelligence/tools";
 
 const ORDER_RATE_BUCKET = new Map();
 const ORDER_LIMIT = 20;
@@ -30,7 +30,27 @@ export async function POST(request) {
     return Response.json({ ok: false, error: "Invalid JSON payload" }, { status: 400 });
   }
 
-  const rawOrder = body?.order || body?.payload || body;
+  let rawOrder = body?.order || body?.payload || body;
+  const qrToken = String(rawOrder?.qrToken || "").trim();
+
+  // Server-side QR sticker resolution (never exposes full phone to browser)
+  if (/^[a-f0-9]{16,64}$/i.test(qrToken)) {
+    const snap = await fetchAuthorizedFirebaseSnapshot();
+    const matchedCust = snap.ok
+      ? (snap.customers || []).find((c) => String(c.qrToken || "").toLowerCase() === qrToken.toLowerCase())
+      : null;
+    if (matchedCust) {
+      rawOrder = {
+        ...rawOrder,
+        customerName: rawOrder?.customerName || matchedCust.name,
+        phone: matchedCust.phone,
+        address: rawOrder?.address || matchedCust.area || matchedCust.address,
+        khataCustomerId: matchedCust.id,
+        orderSource: "qr_sticker",
+      };
+    }
+  }
+
   const phoneDigits = String(rawOrder?.phone || rawOrder?._rawMeta?.phone || "").replace(/\D/g, "");
   const name = String(rawOrder?.customerName || rawOrder?._rawMeta?.name || "").trim();
 

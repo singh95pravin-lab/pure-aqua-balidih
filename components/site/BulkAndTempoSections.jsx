@@ -1,0 +1,193 @@
+export default function BulkAndTempoSections() {
+  return (
+    <>
+          <section className="section water-bg-section" id="bulk-calculator">
+            <div className="container compact-container">
+              <div className="card card-water-styled bulk-calc-card reveal-on-scroll">
+                <div className="card-aqua-strip">
+                  <span>🎉 Bulk Order Rate Calculator</span>
+                  <span className="banner-chip" id="bulkStripBadge">100+ pe 10% OFF</span>
+                </div>
+                <div className="card-inner-pad">
+                <p className="muted-text" id="bulkSubText" style={{ marginBottom: "10px" }}>100 ya usse zyada jar par apne aap <strong>10% OFF</strong> lag jayega.</p>
+      
+                <div className="bulk-calc-controls">
+                  <div className="bulk-qty-head">
+                    <label htmlFor="bulkCalcRange">Kitne Jar Chahiye? (20 – 500)</label>
+                    <div className="bulk-num-wrap">
+                      <input type="number" id="bulkCalcInput" min="20" max="500" defaultValue="100" aria-label="Kitne Jar Chahiye" />
+                      <span>Jars</span>
+                    </div>
+                  </div>
+      
+                  <input type="range" id="bulkCalcRange" min="20" max="500" step="5" defaultValue="100" className="bulk-slider" />
+                  <div className="bulk-range-scale">
+                    <span>20</span>
+                    <span id="bulkMinRangeLabel">100 (10% OFF)</span>
+                    <span>250</span>
+                    <span>500</span>
+                  </div>
+      
+                  <div className="bulk-date-row">
+                    <label htmlFor="bulkEventDate">Function ki Tareekh (Date):</label>
+                    <input type="date" id="bulkEventDate" />
+                  </div>
+      
+                  
+                  <div className="guest-estimator-wrap">
+                    <button type="button" className="guest-toggle-btn" id="toggleGuestEstimatorBtn" aria-expanded="false">
+                      👥 Andaza nahi hai? Mehmanon ki ginti daalein <span className="guest-toggle-arrow">▾</span>
+                    </button>
+                    <div className="guest-estimator-panel" id="guestEstimatorPanel" hidden={true}>
+                      <div className="guest-est-grid">
+                        <div className="form-group">
+                          <label htmlFor="guestCountInput">Kitne Mehmaan (Guests) Aayenge?</label>
+                          <input type="number" id="guestCountInput" min="30" max="3000" step="10" defaultValue="200" placeholder="Jaise: 250" />
+                        </div>
+                        <div className="form-group">
+                          <span className="field-label">Mausam Chunein:</span>
+                          <div className="pill-group compact-pill-group">
+                            <button type="button" className="choice-pill guest-season-pill active" data-season="garmi">☀️ Garmi</button>
+                            <button type="button" className="choice-pill guest-season-pill" data-season="sardi">❄️ Sardi</button>
+                          </div>
+                        </div>
+                      </div>
+                      <p className="guest-est-result" id="guestCalcRecommendation">💡 200 mehmaanon (Garmi) ke liye approx 35 jars — slider set ho gaya!</p>
+                    </div>
+                  </div>
+                </div>
+      
+                <div className="bulk-price-box">
+                  <div className="bulk-price-row">
+                    <span>Total Rate:</span>
+                    <div className="bulk-price-numbers">
+                      <s className="bulk-old-price" id="bulkOriginalPrice">₹2,000</s>
+                      <strong className="bulk-final-price" id="bulkFinalPrice">₹1,800</strong>
+                    </div>
+                  </div>
+                  <div className="bulk-discount-badge" id="bulkDiscountBadge">
+                    🎉 10% Bulk Discount Applied! Aapne ₹200 bachaye!
+                  </div>
+                  <div className="bulk-discount-hint" id="bulkDiscountHint" hidden={true}>
+                    100+ jars chunein — turant 10% OFF (₹18/jar) payein.
+                  </div>
+                </div>
+      
+                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="bulkSlipWaBtn">
+                  💬 WhatsApp Pe Date &amp; Rate Confirm Karein
+                </a>
+                <p className="bulk-advance-note">⚠️ Shaadi/Party ki pakki booking sirf Advance (UPI/Cash) ke baad hi confirm hogi.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Book for Parents (Monthly Plan) */}
+          <section className="section parents-plan-section" id="parents-plan">
+            <div className="container compact-container">
+              <div className="card card-water-styled reveal-on-scroll">
+                <div className="card-aqua-strip">
+                  <span>🏡 Book for Parents (Monthly Plan)</span>
+                  <span className="banner-chip">City se Ghar Booking</span>
+                </div>
+                <div className="card-inner-pad">
+                  <p className="muted-text" style={{ marginBottom: "14px" }}>
+                    Shahar mein rehte hain? Apne mata-pita ke liye ghar/gaon mein regular 20L RO jar book karein — bina tension time par delivery.
+                  </p>
+
+                  <div className="parents-plan-grid">
+                    <article className="parents-pkg-card">
+                      <div className="parents-pkg-top">
+                        <span className="parents-pkg-badge">Har 2 Din Mein 1 Jar</span>
+                        <strong className="parents-pkg-price" id="parentsPlan15Price">₹300 <span>/ mahina</span></strong>
+                      </div>
+                      <h3>15 Jars / Month</h3>
+                      <p>Chhote parivar ya 2–3 logon ke ghar ke liye best monthly water plan.</p>
+                      <button type="button" className="btn btn-outline btn-block btn-sm parents-book-btn" data-parents-plan="15">
+                        🏡 Book 15 Jars Plan →
+                      </button>
+                    </article>
+
+                    <article className="parents-pkg-card is-popular">
+                      <div className="parents-pkg-top">
+                        <span className="parents-pkg-badge is-blue">Rozana 1 Fresh Jar</span>
+                        <strong className="parents-pkg-price" id="parentsPlan30Price">₹600 <span>/ mahina</span></strong>
+                      </div>
+                      <h3>30 Jars / Month</h3>
+                      <p>Daily 20L RO jar supply — aap bahar se UPI advance pay karein, hum roz pahunchayenge.</p>
+                      <button type="button" className="btn btn-primary btn-block btn-sm parents-book-btn" data-parents-plan="30">
+                        💧 Book 30 Jars Plan →
+                      </button>
+                    </article>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+      
+          
+          <div className="section-wave-bridge wave-to-alt" id="tempoSectionWave" aria-hidden="true">
+            <svg className="section-wave-svg wave-drift-fast" viewBox="0 0 2880 80" preserveAspectRatio="none">
+              <path d="M0,34 C240,70 480,10 720,34 C960,70 1200,10 1440,34 C1680,70 1920,10 2160,34 C2400,70 2640,10 2880,34 L2880,80 L0,80 Z" fill="rgba(56, 189, 248, 0.25)" />
+            </svg>
+            <svg className="section-wave-svg wave-drift-slow" viewBox="0 0 2880 80" preserveAspectRatio="none">
+              <path d="M0,48 C240,16 480,74 720,48 C960,16 1200,74 1440,48 C1680,16 1920,74 2160,48 C2400,16 2640,74 2880,48 L2880,80 L0,80 Z" fill="#e7f4fd" />
+            </svg>
+          </div>
+      
+          
+          <section className="section water-bg-alt" id="tempo-route">
+            <div className="container compact-container">
+              <div className="purity-guarantees-strip reveal-on-scroll" aria-label="Pure Aqua Quality Highlights">
+                <span className="purity-chip">💧 100% Pure 20L RO Jar</span>
+                <span className="purity-chip">🛡️ Hygienic Sealed Cap</span>
+                <span className="purity-chip">⚡ Fast 30–45 Min Tempo</span>
+              </div>
+              <div className="card card-water-styled reveal-on-scroll">
+                <div className="card-aqua-strip">
+                  <span>🚚 Tempo Route &amp; Timing</span>
+                  <span className="banner-chip">Balidih Rozana Service</span>
+                </div>
+                <div className="card-inner-pad">
+                <p className="muted-text">Balidih mein subah aur shaam delivery ka samay:</p>
+      
+                <div className="route-table-wrap">
+                  <table className="route-table">
+                    <thead>
+                      <tr>
+                        <th>Area / Mohalla</th>
+                        <th>Subah</th>
+                        <th>Shaam</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><strong>Balidih Basti &amp; Main Road</strong></td>
+                        <td>6:30 – 8:00 AM</td>
+                        <td>4:30 – 6:00 PM</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Railway Colony &amp; Station Rd</strong></td>
+                        <td>8:00 – 9:15 AM</td>
+                        <td>6:00 – 7:15 PM</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Kurmidih, Gorabali &amp; Kundori</strong></td>
+                        <td>7:30 – 9:30 AM</td>
+                        <td>5:30 – 7:45 PM</td>
+                      </tr>
+                      <tr>
+                        <td><strong>BIADA Area &amp; Dukaan</strong></td>
+                        <td>9:15 – 10:30 AM</td>
+                        <td>7:15 – 8:30 PM</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                </div>
+              </div>
+            </div>
+          </section>
+    </>
+  );
+}

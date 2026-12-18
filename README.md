@@ -18,8 +18,6 @@ Open http://localhost:3000. For a production build, run `npm run build`, then `n
 - `app/` contains the Tailwind entry point, original visual styles, and API route.
 - `public/assets/` contains the original images.
 
-The notification endpoint optionally uses `CALLMEBOT_APIKEY` and `OWNER_WEBHOOK_URL` environment variables.
+The notification endpoint optionally uses `CALLMEBOT_APIKEY` and `OWNER_WEBHOOK_URL` environment variables. Public contact details and UPI ID are managed via Admin Site Control (`config/publicSettings`) or environment variables.
 
-Owner: Jeeshan Ali  
-Phone / WhatsApp: +91 97980 93596  
-UPI ID: `Q607690620@ybl`
+Owner: Jeeshan Ali (Pure Aqua Balidih)

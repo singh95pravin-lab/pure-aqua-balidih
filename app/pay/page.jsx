@@ -36,8 +36,15 @@ function PayContent() {
 
   useEffect(() => {
     setSettings(loadSiteSettings());
+    fetch("/api/public-config", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ok && d?.config) setSettings((prev) => ({ ...prev, ...d.config }));
+      })
+      .catch(() => {});
   }, []);
 
+  const isProd = process.env.NODE_ENV === "production";
   const ownerUpi = settings.upiId || "Q607690620@ybl";
   const ownerPhoneDigits = String(settings.phone || "9798093596").replace(/\D/g, "").slice(-10) || "9798093596";
   const ownerName = settings.ownerName || "Jeeshan Ali";
@@ -52,7 +59,8 @@ function PayContent() {
   const effectiveDue = Number(payAmountInput || dueParam || 20);
 
   const upiAmountPart = effectiveDue > 0 ? `&am=${effectiveDue}` : "";
-  const upiDeepLink = `upi://pay?pa=${ownerUpi}&pn=${encodeURIComponent(`${ownerName} Pure Aqua`)}${upiAmountPart}&cu=INR&tn=${encodeURIComponent(`Pure Aqua Khata - ${name}`)}`;
+  const upiQuery = `pa=${encodeURIComponent(ownerUpi)}&pn=${encodeURIComponent(`${ownerName} Pure Aqua`)}${upiAmountPart}&cu=INR&tn=${encodeURIComponent(`Pure Aqua Khata - ${name}`)}`;
+  const upiDeepLink = `upi://pay?${upiQuery}`;
 
   async function copyUpi() {
     try {
@@ -221,17 +229,32 @@ function PayContent() {
             <section className="space-y-4">
               <div
                 className={`rounded-2xl border p-5 text-center ${
-                  receipt.status === "utr_submitted"
+                  receipt.status === "utr_pending_owner_check" || receipt.status === "utr_submitted"
                     ? "border-amber-200 bg-amber-50"
                     : "border-emerald-200 bg-emerald-50"
                 }`}
               >
                 <span
-                  className={`inline-grid size-12 place-items-center rounded-full text-2xl font-black text-white shadow-md ${
-                    receipt.status === "utr_submitted" ? "bg-amber-600" : "bg-emerald-600"
+                  className={`inline-grid size-14 place-items-center rounded-full text-2xl font-black text-white shadow-md ${
+                    receipt.status === "utr_pending_owner_check" || receipt.status === "utr_submitted"
+                      ? "bg-amber-600"
+                      : "bg-emerald-600"
                   }`}
                 >
-                  ✓
+                  {receipt.status === "utr_pending_owner_check" || receipt.status === "utr_submitted" ? (
+                    "⏳"
+                  ) : (
+                    <svg className="size-8" viewBox="0 0 52 52" fill="none">
+                      <path
+                        d="M14 27 L23 36 L38 17"
+                        stroke="currentColor"
+                        strokeWidth="5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        style={{ strokeDasharray: 48, strokeDashoffset: 0 }}
+                      />
+                    </svg>
+                  )}
                 </span>
                 <h2 className="mt-2 text-lg font-black text-slate-900">
                   {receipt.status === "paid_verified"
@@ -241,8 +264,8 @@ function PayContent() {
                     : "UTR Submitted • Owner Verification Pending"}
                 </h2>
                 <p className="mt-1 text-xs text-slate-600">
-                  {receipt.status === "utr_submitted"
-                    ? "Aapka 12-digit UTR number darj ho gaya hai. Receipt niche WhatsApp par bhej dein."
+                  {receipt.status === "utr_pending_owner_check" || receipt.status === "utr_submitted"
+                    ? "🟡 Aapka 12-digit UTR darj ho gaya hai. Owner PhonePe/Paytm check karne ke baad Paid Receipt milegi."
                     : "Server HMAC-SHA256 verification successful raha."}
                 </p>
               </div>
@@ -339,17 +362,17 @@ function PayContent() {
                 {gatewayBusy ? "⏳ Secure Gateway Khul Raha Hai..." : `💳 Pay ${money(effectiveDue)} Online (Verified Gateway)`}
               </button>
 
-              {gatewaySession?.gateway === "demo_utr" && (
+              {!isProd && gatewaySession?.gateway === "demo_utr" && (
                 <div className="space-y-2 rounded-2xl border border-dashed border-sky-300 bg-sky-50 p-3 text-center">
                   <p className="text-[11px] font-bold text-sky-900">
-                    Sandbox Mode (Live Razorpay keys .env mein add karne par real UPI popup khulega):
+                    Dev Sandbox Mode (Localhost Only):
                   </p>
                   <button
                     type="button"
                     onClick={runSandboxDemoPay}
                     className="w-full rounded-xl bg-sky-700 py-2 text-xs font-extrabold text-white hover:bg-sky-800"
                   >
-                    🧪 Simulate Verified Gateway Payment (Test Receipt)
+                    🧪 Simulate Verified Gateway Payment (Dev Only)
                   </button>
                 </div>
               )}
@@ -380,10 +403,31 @@ function PayContent() {
 
                 <a
                   href={upiDeepLink}
-                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 py-2 text-xs font-extrabold text-purple-900 hover:bg-purple-100"
+                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 py-2.5 text-xs font-extrabold text-purple-900 hover:bg-purple-100"
                 >
                   📱 Direct UPI App Kholein ({money(effectiveDue)})
                 </a>
+
+                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  <a
+                    href={`phonepe://pay?${upiQuery}`}
+                    className="rounded-lg border border-purple-200 bg-white py-1.5 text-[11px] font-bold text-purple-800 hover:bg-purple-50"
+                  >
+                    PhonePe
+                  </a>
+                  <a
+                    href={`tez://upi/pay?${upiQuery}`}
+                    className="rounded-lg border border-sky-200 bg-white py-1.5 text-[11px] font-bold text-sky-800 hover:bg-sky-50"
+                  >
+                    Google Pay
+                  </a>
+                  <a
+                    href={`paytmmp://pay?${upiQuery}`}
+                    className="rounded-lg border border-cyan-200 bg-white py-1.5 text-[11px] font-bold text-cyan-800 hover:bg-cyan-50"
+                  >
+                    Paytm
+                  </a>
+                </div>
 
                 <form onSubmit={verifyUtrSubmission} className="mt-3 border-t border-slate-100 pt-3 text-left">
                   <label className="block text-[11px] font-bold text-slate-600">

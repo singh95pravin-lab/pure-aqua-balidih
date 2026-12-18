@@ -22,6 +22,7 @@ export async function fetchFirebaseAdminSnapshot() {
       khataCustomers: Array.isArray(data?.khataCustomers) ? data.khataCustomers : null,
       archivedCustomers: Array.isArray(data?.archivedCustomers) ? data.archivedCustomers : null,
       dailyDispatches: Array.isArray(data?.dailyDispatches) ? data.dailyDispatches : null,
+      skipDeliveries: Array.isArray(data?.skipDeliveries) ? data.skipDeliveries : [],
       siteSettings: data?.siteSettings && typeof data.siteSettings === "object" ? data.siteSettings : null,
       updatedAt: data?.updatedAt || "",
     };

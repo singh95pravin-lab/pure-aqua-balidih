@@ -1,4 +1,5 @@
-import { logSecurityAudit, verifyAdminRequest } from "../_auth.js";
+import { logSecurityAudit, verifyOwnerRequest } from "../_auth.js";
+import { getAdminFirestore } from "../../../../lib/firebaseAdmin.js";
 import {
   fetchAuthorizedFirebaseSnapshot,
   getTodayIso,
@@ -181,9 +182,9 @@ export function applyDeliveryVerification({ order, customers, payload }) {
 }
 
 export async function GET(request) {
-  const session = verifyAdminRequest(request);
+  const session = verifyOwnerRequest(request);
   if (!session.valid) {
-    return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    return Response.json({ ok: false, error: session.error }, { status: session.status });
   }
   const snap = await fetchAuthorizedFirebaseSnapshot();
   if (!snap.ok) {
@@ -197,9 +198,9 @@ export async function GET(request) {
 }
 
 export async function PATCH(request) {
-  const session = verifyAdminRequest(request);
+  const session = verifyOwnerRequest(request);
   if (!session.valid) {
-    return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    return Response.json({ ok: false, error: session.error }, { status: session.status });
   }
 
   let body;
@@ -265,17 +266,51 @@ export async function PATCH(request) {
     orders[idx] = {
       ...currentOrder,
       paymentStatus: "paid_verified",
+      verifiedAt: nowIso,
+      verifiedBy: "owner_manual_utr",
       status: currentOrder.status === "New" ? "Confirmed" : currentOrder.status,
       statusHistory: [
         ...(Array.isArray(currentOrder.statusHistory) ? currentOrder.statusHistory : []),
-        { status: currentOrder.status === "New" ? "Confirmed" : currentOrder.status, at: nowIso, by: "owner", note: "UTR payment verified" },
+        { status: currentOrder.status === "New" ? "Confirmed" : currentOrder.status, at: nowIso, by: "owner", note: "PhonePe/Paytm UTR payment verified" },
       ],
     };
     const saved = await saveAdminFieldToFirebase("websiteOrdersJson", orders);
     if (!saved.ok) {
       return Response.json({ ok: false, error: saved.error || "Failed to update order" }, { status: 502 });
     }
+    const rawUtr = String(currentOrder.utrNumber || String(currentOrder.paymentId || "").replace(/^UTR-/, "")).replace(/\D/g, "");
+    if (/^\d{12}$/.test(rawUtr)) {
+      const adminInit = getAdminFirestore();
+      if (adminInit.ok) {
+        await adminInit.db.collection("used_utrs").doc(rawUtr).set({ status: "verified", verifiedAt: nowIso }, { merge: true }).catch(() => null);
+      }
+    }
     logSecurityAudit("admin_order_utr_verified", { orderId });
+    return Response.json({ ok: true, order: orders[idx], orders });
+  }
+
+  if (action === "reject_utr") {
+    orders[idx] = {
+      ...currentOrder,
+      paymentStatus: "utr_rejected",
+      rejectedAt: nowIso,
+      statusHistory: [
+        ...(Array.isArray(currentOrder.statusHistory) ? currentOrder.statusHistory : []),
+        { status: currentOrder.status || "New", at: nowIso, by: "owner", note: "UTR rejected (payment not received / fake UTR)" },
+      ],
+    };
+    const saved = await saveAdminFieldToFirebase("websiteOrdersJson", orders);
+    if (!saved.ok) {
+      return Response.json({ ok: false, error: saved.error || "Failed to update order" }, { status: 502 });
+    }
+    const rawUtr = String(currentOrder.utrNumber || String(currentOrder.paymentId || "").replace(/^UTR-/, "")).replace(/\D/g, "");
+    if (/^\d{12}$/.test(rawUtr)) {
+      const adminInit = getAdminFirestore();
+      if (adminInit.ok) {
+        await adminInit.db.collection("used_utrs").doc(rawUtr).set({ status: "rejected", rejectedAt: nowIso }, { merge: true }).catch(() => null);
+      }
+    }
+    logSecurityAudit("admin_order_utr_rejected", { orderId });
     return Response.json({ ok: true, order: orders[idx], orders });
   }
 

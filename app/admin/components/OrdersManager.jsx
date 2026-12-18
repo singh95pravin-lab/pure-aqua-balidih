@@ -83,10 +83,17 @@ function PaymentBadge({ order }) {
       </span>
     );
   }
-  if (order.paymentStatus === "utr_submitted") {
+  if (order.paymentStatus === "utr_pending_owner_check" || order.paymentStatus === "utr_submitted") {
     return (
-      <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
-        UTR VERIFY ({order.paymentId})
+      <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900 ring-1 ring-amber-300">
+        🟡 UTR CHECK PENDING ({order.paymentId || order.utrNumber})
+      </span>
+    );
+  }
+  if (order.paymentStatus === "utr_rejected") {
+    return (
+      <span className="inline-flex rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-800 ring-1 ring-rose-300">
+        ❌ REJECTED UTR
       </span>
     );
   }
@@ -100,11 +107,16 @@ function PaymentBadge({ order }) {
 export default function OrdersManager({
   orders = [],
   customers = [],
+  skipDeliveries = [],
   onOrdersChange,
   onCustomersChange,
   onRefreshOrders,
   onExportCsv,
 }) {
+  const skippedPhoneSet = useMemo(
+    () => new Set((skipDeliveries || []).map((s) => cleanPhone10(s.phone)).filter(Boolean)),
+    [skipDeliveries]
+  );
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [dateFilter, setDateFilter] = useState("all"); // all | today | 7d | custom
@@ -236,7 +248,21 @@ export default function OrdersManager({
     try {
       const data = await callOrderApi({ action: "confirm_utr", orderId: order.id });
       if (Array.isArray(data.orders) && onOrdersChange) onOrdersChange(data.orders);
-      notify(`✅ UTR verified for Order #${order.id}.`);
+      notify(`✅ PhonePe/Paytm payment verified for Order #${order.id}.`);
+    } catch (err) {
+      notify(`⚠️ ${err.message}`);
+    } finally {
+      setBusyOrderId("");
+    }
+  }
+
+  async function handleRejectUtr(order) {
+    if (!window.confirm(`Order #${order.id} ka UTR reject karein (paise nahi aaye)?`)) return;
+    setBusyOrderId(order.id);
+    try {
+      const data = await callOrderApi({ action: "reject_utr", orderId: order.id });
+      if (Array.isArray(data.orders) && onOrdersChange) onOrdersChange(data.orders);
+      notify(`❌ UTR rejected for Order #${order.id} (Khata payment blocked).`);
     } catch (err) {
       notify(`⚠️ ${err.message}`);
     } finally {
@@ -352,6 +378,59 @@ export default function OrdersManager({
           {toast}
         </div>
       )}
+
+      {/* Owner UTR Approval Gate: Highlight Pending UTR Checks at Top */}
+      {(() => {
+        const pendingUtrs = orders.filter(
+          (o) => o.paymentStatus === "utr_pending_owner_check" || o.paymentStatus === "utr_submitted"
+        );
+        if (pendingUtrs.length === 0) return null;
+        return (
+          <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 shadow-sm">
+            <h3 className="text-sm font-black text-amber-950">
+              🟡 PhonePe / Paytm UTR Check Pending ({pendingUtrs.length})
+            </h3>
+            <p className="mt-0.5 text-xs font-semibold text-amber-800">
+              Apne PhonePe / Paytm app mein amount aur UTR match karne ke baad hi Confirm Paid dabayein:
+            </p>
+            <div className="mt-3 space-y-2">
+              {pendingUtrs.map((uOrd) => (
+                <div
+                  key={uOrd.id}
+                  className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <strong className="text-sm font-black text-slate-900">
+                      {uOrd.customerName} • {money(uOrd.amount)}
+                    </strong>
+                    <p className="text-xs font-bold text-amber-900">
+                      UTR: <code>{uOrd.utrNumber || uOrd.paymentId}</code> • Order #{uOrd.id}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={busyOrderId === uOrd.id}
+                      onClick={() => handleConfirmUtr(uOrd)}
+                      className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white hover:bg-emerald-700 disabled:opacity-60"
+                    >
+                      ✅ PhonePe/Paytm Mein Aa Gaya (Confirm Paid)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyOrderId === uOrd.id}
+                      onClick={() => handleRejectUtr(uOrd)}
+                      className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-black text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                    >
+                      ❌ Nahi Aaya / Fake UTR (Reject)
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Order Analytics Strip */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -473,6 +552,16 @@ export default function OrdersManager({
                           {st}
                         </span>
                         <PaymentBadge order={order} />
+                        {skippedPhoneSet.has(p) && (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900 ring-1 ring-amber-300">
+                            ⏸️ SKIPPED TODAY
+                          </span>
+                        )}
+                        {order.referredBy && (
+                          <span className="rounded-full bg-pink-50 px-2 py-0.5 text-[10px] font-extrabold text-pink-700 ring-1 ring-pink-200">
+                            🎁 Ref: {order.referredBy}
+                          </span>
+                        )}
                         {prevOrders.length > 0 && (
                           <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700">
                             Repeat ({prevOrders.length + 1}x)
@@ -503,15 +592,25 @@ export default function OrdersManager({
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      {order.paymentStatus === "utr_submitted" && (
-                        <button
-                          type="button"
-                          disabled={busyOrderId === order.id}
-                          onClick={() => handleConfirmUtr(order)}
-                          className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
-                        >
-                          ✓ Confirm UTR
-                        </button>
+                      {(order.paymentStatus === "utr_pending_owner_check" || order.paymentStatus === "utr_submitted") && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyOrderId === order.id}
+                            onClick={() => handleConfirmUtr(order)}
+                            className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                          >
+                            ✅ Confirm Paid
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyOrderId === order.id}
+                            onClick={() => handleRejectUtr(order)}
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                          >
+                            ❌ Reject UTR
+                          </button>
+                        </>
                       )}
 
                       {canCompleteDelivery && (

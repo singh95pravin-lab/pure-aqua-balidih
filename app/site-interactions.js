@@ -14,22 +14,22 @@
   const COOLDOWN_MS = 3 * 60 * 1000;
   const OWNER_WHATSAPP = '919798093596';
   const OWNER_UPI_ID = 'Q607690620@ybl';
-  const OWNER_PIN = '2026';
   const DEFAULT_TDS = 78;
+  let remotePublicConfig = null;
 
   const DEFAULT_SITE_CONFIG = {
     brandTitle: 'Pure Aqua',
     ownerName: 'Jeeshan Ali',
     phone: '9798093596',
     upiId: 'Q607690620@ybl',
-    adminPin: '2026',
+    fssaiNumber: '',
     offerEnabled: false,
     offerTag: '🪔 DIWALI OFFER',
     offerText: 'Diwali Special: 100+ Jars booking par extra chhoot & muft delivery!',
     heroSlogan: 'Saaf Paani, Sahi Daam — Pure Aqua Balidih ka Naam!',
     servingBadge: '📍 Currently Serving in Balidih & Nearby Areas',
     heroSubText:
-      'Balidih ke ghar, dukaan aur har tarah ke party-function ke liye rozana fresh aur thanda 20L RO jar — seedhe plant se bharwayein ya Tempo se ghar mangwayein.',
+      'Balidih ke ghar, dukaan aur har tarah ke party-function ke liye rozana fresh aur shuddh 20L RO jar — seedhe plant se bharwayein ya Tempo se ghar mangwayein.',
     plantPickupRate: 10,
     homeDeliveryRate: 20,
     bulkDiscountPercent: 10,
@@ -52,26 +52,30 @@
   };
 
   function getSiteConfig() {
+    let localParsed = {};
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
-      if (!raw) return { ...DEFAULT_SITE_CONFIG };
-      const parsed = JSON.parse(raw);
-      return {
-        ...DEFAULT_SITE_CONFIG,
-        ...parsed,
-        plantPickupRate: Math.max(1, Number(parsed?.plantPickupRate) || 10),
-        homeDeliveryRate: Math.max(1, Number(parsed?.homeDeliveryRate) || 20),
-        bulkDiscountPercent: Math.min(80, Math.max(0, Number(parsed?.bulkDiscountPercent ?? 10))),
-        bulkDiscountMinJars: Math.max(10, Number(parsed?.bulkDiscountMinJars) || 100),
-        phone: String(parsed?.phone || '9798093596').replace(/\D/g, '').slice(-10) || '9798093596',
-        deliveryAreas:
-          Array.isArray(parsed?.deliveryAreas) && parsed.deliveryAreas.length > 0
-            ? parsed.deliveryAreas
-            : [...DEFAULT_SITE_CONFIG.deliveryAreas]
-      };
+      if (raw) localParsed = JSON.parse(raw) || {};
     } catch (_) {
-      return { ...DEFAULT_SITE_CONFIG };
+      localParsed = {};
     }
+    const merged = {
+      ...DEFAULT_SITE_CONFIG,
+      ...localParsed,
+      ...(remotePublicConfig || {})
+    };
+    return {
+      ...merged,
+      plantPickupRate: Math.max(1, Number(merged.plantPickupRate) || 10),
+      homeDeliveryRate: Math.max(1, Number(merged.homeDeliveryRate) || 20),
+      bulkDiscountPercent: Math.min(80, Math.max(0, Number(merged.bulkDiscountPercent ?? 10))),
+      bulkDiscountMinJars: Math.max(10, Number(merged.bulkDiscountMinJars) || 100),
+      phone: String(merged.phone || '9798093596').replace(/\D/g, '').slice(-10) || '9798093596',
+      deliveryAreas:
+        Array.isArray(merged.deliveryAreas) && merged.deliveryAreas.length > 0
+          ? merged.deliveryAreas
+          : [...DEFAULT_SITE_CONFIG.deliveryAreas]
+    };
   }
 
   // App State
@@ -170,46 +174,12 @@
   const donePaidReceiptBtn = document.getElementById('donePaidReceiptBtn');
   let activeGatewaySession = null;
 
-  // Secret Owner Live Control, PIN Lock & Lab Modal
+  // Live Tempo Status & Lab Modal
   const tempoStatusStrip = document.getElementById('tempoStatusStrip');
   const tempoRadarDot = document.getElementById('tempoRadarDot');
   const tempoStatusText = document.getElementById('tempoStatusText');
   const heroTdsText = document.getElementById('heroTdsText');
   const labModalTdsCell = document.getElementById('labModalTdsCell');
-  const secretCopyrightTrigger = document.getElementById('secretCopyrightTrigger');
-
-  const ownerPinModal = document.getElementById('ownerPinModal');
-  const ownerPinBackdrop = document.getElementById('ownerPinBackdrop');
-  const ownerPinForm = document.getElementById('ownerPinForm');
-  const ownerPinInput = document.getElementById('ownerPinInput');
-  const ownerPinError = document.getElementById('ownerPinError');
-  const closeOwnerPinBtn = document.getElementById('closeOwnerPinBtn');
-
-  const ownerDrawer = document.getElementById('ownerDrawer');
-  const ownerDrawerBackdrop = document.getElementById('ownerDrawerBackdrop');
-  const closeOwnerDrawerBtn = document.getElementById('closeOwnerDrawerBtn');
-  const tabAlertsCount = document.getElementById('tabAlertsCount');
-  const alertsTabPanel = document.getElementById('alertsTabPanel');
-  const khataTabPanel = document.getElementById('khataTabPanel');
-  const tempoTabPanel = document.getElementById('tempoTabPanel');
-
-  const liveModeBadge = document.getElementById('firebaseConnBadge');
-  const liveModeAutoBtn = document.getElementById('liveModeAutoBtn');
-  const liveModeManualBtn = document.getElementById('liveModeManualBtn');
-  const istAutoPreviewBox = document.getElementById('istAutoPreviewBox');
-  const istCurrentPreviewText = document.getElementById('istCurrentPreviewText');
-  const manualLiveControls = document.getElementById('manualLiveControls');
-  const ownerTempoInput = document.getElementById('ownerTempoInput');
-  const ownerTdsInput = document.getElementById('ownerTdsInput');
-  const saveTempoStatusBtn = document.getElementById('saveTempoStatusBtn');
-  const tempoControlFeedback = document.getElementById('tempoControlFeedback');
-
-  const ownerOrdersFeed = document.getElementById('ownerOrdersFeed');
-  const khataTotalJars = document.getElementById('khataTotalJars');
-  const khataTotalRevenue = document.getElementById('khataTotalRevenue');
-  const khataDeliveryJars = document.getElementById('khataDeliveryJars');
-  const khataPickupJars = document.getElementById('khataPickupJars');
-  const khataTableBody = document.getElementById('khataTableBody');
   const toastStack = document.getElementById('toastStack');
 
   const labReportModal = document.getElementById('labReportModal');
@@ -219,10 +189,11 @@
   const closeLabModalOkBtn = document.getElementById('closeLabModalOkBtn');
 
   let currentLiveState = { mode: 'auto', message: '', tds: DEFAULT_TDS };
-  let editorLiveMode = 'auto';
   let refreshBulkCalculatorFn = null;
   let closeVoiceOrderModalFn = null;
   let closeParentsPlanModalFn = null;
+  let activeQrProfile = null;
+  let activeReferralCode = '';
 
   function applySiteSettingsToDom() {
     const cfg = getSiteConfig();
@@ -393,14 +364,422 @@
     if (tempoSec) tempoSec.hidden = !cfg.showTempoRoute;
     if (tempoWave) tempoWave.hidden = !cfg.showTempoRoute;
 
+    // 10. Optional FSSAI row in Lab Report Modal
+    const labFssaiRow = document.getElementById('labFssaiRow');
+    const labFssaiNumber = document.getElementById('labFssaiNumber');
+    const cleanFssai = String(cfg.fssaiNumber || '').trim();
+    if (labFssaiRow && labFssaiNumber) {
+      if (cleanFssai) {
+        labFssaiNumber.textContent = cleanFssai;
+        labFssaiRow.hidden = false;
+      } else {
+        labFssaiNumber.textContent = '';
+        labFssaiRow.hidden = true;
+      }
+    }
+
     updateOrderPricing();
     if (typeof refreshBulkCalculatorFn === 'function') refreshBulkCalculatorFn();
+  }
+
+  async function fetchPublicConfigFromServer() {
+    try {
+      const res = await fetch('/api/public-config', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.config) {
+        remotePublicConfig = data.config;
+        applySiteSettingsToDom();
+      }
+      if (data && data.tempo && typeof applyLiveStatus === 'function') {
+        applyLiveStatus(data.tempo);
+      }
+    } catch (_) {
+      // Fall back to local/default config silently
+    }
+  }
+
+  const LANG_STORAGE_KEY = 'pure_aqua_lang_v1';
+  const HI_TRANSLATIONS = {
+    nav_rates: 'दरें (Rates)',
+    nav_order: 'ऑर्डर करें',
+    nav_bulk: 'थोक ऑर्डर',
+    nav_tempo: 'टेम्पो समय',
+    nav_contact: 'पता और कॉल',
+    hdr_order_btn: 'ऑर्डर करें',
+    rate_pickup_title: 'प्लांट से खुद ले जाएं',
+    rate_pickup_desc: 'अपना खाली जार लेकर सुबह 6 से रात 11 बजे तक प्लांट आएं। कोई बुकिंग नहीं चाहिए।',
+    rate_pickup_cta: 'प्लांट का पता देखें →',
+    rate_delivery_title: 'घर पर डिलीवरी',
+    rate_delivery_desc: 'टेम्पो छूट गया या आज जार चाहिए? 10 सेकंड में फॉर्म भरें, गाड़ी गेट पर आएगी।',
+    rate_delivery_cta: 'अभी ऑर्डर करें →',
+    rate_bulk_title: 'पार्टी और फंक्शन थोक',
+    rate_bulk_desc: 'पार्टी, पूजा, भंडारा, ऑफिस या किसी भी फंक्शन के लिए 100+ जार पर 10% छूट।',
+    order_kicker: '⚡ 10 सेकंड में ऑर्डर • सबसे आसान बुकिंग',
+    order_heading: 'घर बैठे पानी मंगवाएं',
+    order_sub: 'नाम, मोबाइल और क्षेत्र चुनें — सीधे व्हाट्सएप पर ऑर्डर भेजें, टेम्पो आपके पास आ जाएगा।',
+    voice_hint: '🎙️ टाइप करने का मन नहीं?',
+    voice_btn: 'बोल कर ऑर्डर करें',
+    lbl_name: 'नाम *',
+    lbl_phone: 'मोबाइल नंबर *',
+    hint_phone: '6, 7, 8 या 9 से शुरू होने वाला 10 अंकों का नंबर',
+    lbl_area: 'अपना क्षेत्र *',
+    lbl_qty: 'कितने जार चाहिए?',
+    btn_submit_order: '💬 ऑर्डर स्लिप देखें और व्हाट्सएप भेजें',
+    footer_tag: '💧 तुरंत सहायता • बालीडीह',
+    footer_help_title: 'जल्दी पानी चाहिए या कोई सवाल है?',
+    pwa_install: '📲 ऐप इंस्टॉल करें',
+    footer_call_btn: '📞 जीशान अली को कॉल करें',
+    footer_services_title: '💧 हमारी सेवाएं',
+    footer_areas_title: '🚚 डिलीवरी क्षेत्र',
+    footer_plant_title: '📍 प्लांट पता और समय',
+    voice_modal_title: '🎤 बोल कर ऑर्डर करें',
+    voice_guide: 'बोलें: "मुझे 2 जार चाहिए बालीडीह मेन रोड पर" या "दो जार भेज दो"',
+    voice_start_btn: 'माइक दबाएं और बोलें',
+    voice_env_note: 'हिंदी, हिंग्लिश और अंग्रेजी सपोर्टेड है',
+    voice_fill_btn: '↓ फॉर्म में भरें',
+  };
+  const HI_PLACEHOLDERS = {
+    ph_name: 'अपना नाम लिखें (जैसे: अमित कुमार)',
+    ph_phone: '10 अंकों का व्हाट्सएप नंबर',
+  };
+
+  function applyLanguage(lang) {
+    const isHi = lang === 'hi';
+    document.documentElement.lang = isHi ? 'hi' : 'en';
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (!el.dataset.i18nEn) el.dataset.i18nEn = el.textContent;
+      if (isHi && HI_TRANSLATIONS[key]) {
+        el.textContent = HI_TRANSLATIONS[key];
+      } else if (!isHi && el.dataset.i18nEn) {
+        el.textContent = el.dataset.i18nEn;
+      }
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-placeholder');
+      if (!el.dataset.i18nPhEn) el.dataset.i18nPhEn = el.getAttribute('placeholder') || '';
+      if (isHi && HI_PLACEHOLDERS[key]) {
+        el.setAttribute('placeholder', HI_PLACEHOLDERS[key]);
+      } else if (!isHi) {
+        el.setAttribute('placeholder', el.dataset.i18nPhEn);
+      }
+    });
+    const toggleBtn = document.getElementById('langToggleBtn');
+    if (toggleBtn) {
+      toggleBtn.textContent = isHi ? 'Eng / हिंदी' : 'हिंदी / Eng';
+      toggleBtn.setAttribute('aria-pressed', isHi ? 'true' : 'false');
+    }
+  }
+
+  function initLanguageToggle() {
+    let saved = 'en';
+    try {
+      saved = localStorage.getItem(LANG_STORAGE_KEY) === 'hi' ? 'hi' : 'en';
+    } catch (_) {
+      saved = 'en';
+    }
+    applyLanguage(saved);
+    const toggleBtn = document.getElementById('langToggleBtn');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        let current = 'en';
+        try {
+          current = localStorage.getItem(LANG_STORAGE_KEY) === 'hi' ? 'hi' : 'en';
+        } catch (_) {
+          current = 'en';
+        }
+        const next = current === 'hi' ? 'en' : 'hi';
+        try {
+          localStorage.setItem(LANG_STORAGE_KEY, next);
+        } catch (_) {
+          // Ignore storage error
+        }
+        applyLanguage(next);
+      });
+    }
+  }
+
+  function initPwaSupport() {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // Ignore registration failure on unsupported/dev origins
+      });
+    }
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('pwaInstallBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (installBtn) installBtn.hidden = false;
+    });
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice.catch(() => null);
+        deferredPrompt = null;
+        installBtn.hidden = true;
+      });
+    }
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      if (installBtn) installBtn.hidden = true;
+    });
+  }
+
+  function initOrderTracker() {
+    const modal = document.getElementById('trackOrderModal');
+    const backdrop = document.getElementById('trackOrderBackdrop');
+    const closeBtn = document.getElementById('closeTrackOrderBtn');
+    const openHdrBtn = document.getElementById('openTrackModalBtn');
+    const openBookingBtn = document.getElementById('bookingTrackOrderBtn');
+    const form = document.getElementById('trackOrderForm');
+    const input = document.getElementById('trackQueryInput');
+    const submitBtn = document.getElementById('trackSubmitBtn');
+    const resultBox = document.getElementById('trackResultBox');
+    if (!modal || !backdrop) return;
+
+    const toggle = (open) => {
+      modal.hidden = !open;
+      backdrop.hidden = !open;
+      document.body.style.overflow = open ? 'hidden' : '';
+      if (open && input) setTimeout(() => input.focus(), 60);
+    };
+    if (openHdrBtn) openHdrBtn.addEventListener('click', () => toggle(true));
+    if (openBookingBtn) openBookingBtn.addEventListener('click', () => toggle(true));
+    if (closeBtn) closeBtn.addEventListener('click', () => toggle(false));
+    backdrop.addEventListener('click', () => toggle(false));
+
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const q = input ? input.value.trim() : '';
+        if (!q) {
+          if (resultBox) resultBox.innerHTML = '<p class="form-feedback error">Mobile number ya Order ID daalein.</p>';
+          return;
+        }
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Checking...';
+        }
+        try {
+          const res = await fetch('/api/orders/track', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: q })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data?.ok) {
+            if (resultBox) resultBox.innerHTML = `<p class="form-feedback error">${escapeHtml(data?.error || 'Order track nahi ho paya.')}</p>`;
+          } else if (!Array.isArray(data.orders) || data.orders.length === 0) {
+            if (resultBox) resultBox.innerHTML = '<p style="color:#64748b;font-size:0.86rem;text-align:center;padding:10px;">Koi recent order nahi mila. Number ya Order ID check karein.</p>';
+          } else if (resultBox) {
+            resultBox.innerHTML = data.orders
+              .map((o) => {
+                const labelMap = {
+                  new: 'Order Booked',
+                  confirmed: 'Confirmed',
+                  out: 'Tempo Nikla',
+                  delivered: 'Delivered'
+                };
+                const stepsHtml = (o.timeline || [])
+                  .map((st, idx, arr) => {
+                    const displayLabel = labelMap[st.key] || st.label;
+                    const isCurrent = Boolean(st.current) && !st.failed;
+                    return `
+                      <div class="track-stepper-node ${st.done ? 'is-done' : ''} ${isCurrent ? 'is-current' : ''} ${st.failed ? 'is-failed' : ''}">
+                        <span class="track-step-dot">${st.done ? (st.failed ? '✕' : '✓') : idx + 1}</span>
+                        <span class="track-step-label">${escapeHtml(displayLabel)}</span>
+                        ${idx < arr.length - 1 ? '<span class="track-step-line" aria-hidden="true"></span>' : ''}
+                      </div>
+                    `;
+                  })
+                  .join('');
+                return `
+                  <div class="track-order-card">
+                    <div class="track-order-head">
+                      <strong>#${escapeHtml(o.id)} • ${o.jars} Jar(s)</strong>
+                      <span>${escapeHtml(o.createdAt)}</span>
+                    </div>
+                    <div class="track-stepper">${stepsHtml}</div>
+                  </div>
+                `;
+              })
+              .join('');
+          }
+        } catch (_) {
+          if (resultBox) resultBox.innerHTML = '<p class="form-feedback error">Network error — dobara try karein.</p>';
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '🔍 Status Dekhein';
+          }
+        }
+      });
+    }
+  }
+
+  function initSkipTodayModal() {
+    const modal = document.getElementById('skipTodayModal');
+    const backdrop = document.getElementById('skipTodayBackdrop');
+    const closeBtn = document.getElementById('closeSkipTodayBtn');
+    const openBtn = document.getElementById('openSkipModalBtn');
+    const form = document.getElementById('skipTodayForm');
+    const phoneInput = document.getElementById('skipPhoneInput');
+    const reasonInput = document.getElementById('skipReasonInput');
+    const submitBtn = document.getElementById('skipSubmitBtn');
+    const feedback = document.getElementById('skipFeedback');
+    if (!modal || !backdrop) return;
+
+    const toggle = (open) => {
+      modal.hidden = !open;
+      backdrop.hidden = !open;
+      document.body.style.overflow = open ? 'hidden' : '';
+      if (open && feedback) feedback.hidden = true;
+      if (open && phoneInput) setTimeout(() => phoneInput.focus(), 60);
+    };
+    if (openBtn) openBtn.addEventListener('click', () => toggle(true));
+    if (closeBtn) closeBtn.addEventListener('click', () => toggle(false));
+    backdrop.addEventListener('click', () => toggle(false));
+
+    document.querySelectorAll('.skip-reason-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('.skip-reason-pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        if (reasonInput) reasonInput.value = pill.getAttribute('data-reason') || '';
+      });
+    });
+
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const digits = String(phoneInput ? phoneInput.value : '').replace(/\D/g, '').slice(-10);
+        if (!/^[6-9]\d{9}$/.test(digits)) {
+          showFeedback(feedback, 'Valid 10-digit mobile number daalein.', true);
+          return;
+        }
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Saving...';
+        }
+        try {
+          const res = await fetch('/api/orders/skip-today', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone: digits, reason: reasonInput ? reasonInput.value.trim() : 'Ghar band hai' })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data?.ok) {
+            showFeedback(feedback, `⏸️ Aaj (${data.date}) ke liye aapka jar skip kar diya gaya hai. Driver ko update mil gaya!`);
+          } else {
+            showFeedback(feedback, data?.error || 'Skip save nahi ho paya.', true);
+          }
+        } catch (_) {
+          showFeedback(feedback, 'Network error — dobara try karein.', true);
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '⏸️ Aaj Skip Karein';
+          }
+        }
+      });
+    }
+  }
+
+  async function initQrAndReferralFromUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const refParam = String(params.get('ref') || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+      if (refParam) {
+        activeReferralCode = refParam;
+        try { localStorage.setItem('pure_aqua_ref_v1', refParam); } catch (_) {}
+      } else {
+        try { activeReferralCode = localStorage.getItem('pure_aqua_ref_v1') || ''; } catch (_) {}
+      }
+
+      const qToken = String(params.get('q') || '').trim();
+      if (!/^[a-f0-9]{16,64}$/i.test(qToken)) return;
+
+      const res = await fetch(`/api/qr-customer?token=${encodeURIComponent(qToken)}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.ok || !data?.profile) return;
+
+      activeQrProfile = data.profile;
+      const banner = document.getElementById('qrQuickOrderBanner');
+      const bannerText = document.getElementById('qrQuickBannerText');
+      const quickBtn = document.getElementById('qrQuickOrderBtn');
+      const qty = Math.max(1, Number(activeQrProfile.defaultJars || 1));
+
+      if (custNameInput && !custNameInput.value) custNameInput.value = activeQrProfile.firstName || '';
+      if (custColonySelect && activeQrProfile.area) {
+        const matched = Array.from(custColonySelect.options || []).find((o) =>
+          o.value.toLowerCase().includes(activeQrProfile.area.toLowerCase())
+        );
+        if (matched) custColonySelect.value = matched.value;
+      }
+      if (jarQtyInput) {
+        jarQtyInput.value = String(qty);
+        updateOrderPricing();
+      }
+      if (banner && bannerText && quickBtn) {
+        bannerText.innerHTML = `💧 Welcome back, <strong>${escapeHtml(activeQrProfile.firstName)}</strong> (${escapeHtml(activeQrProfile.area || 'Balidih')} • ${escapeHtml(activeQrProfile.maskedPhone)})`;
+        quickBtn.textContent = `💧 ${qty} Jar Abhi Mangwayein`;
+        banner.hidden = false;
+        quickBtn.addEventListener('click', async () => {
+          quickBtn.disabled = true;
+          quickBtn.textContent = 'Booking...';
+          const cfg = getSiteConfig();
+          const unitRate = cfg.homeDeliveryRate;
+          const total = qty * unitRate;
+          try {
+            const orderRes = await fetch('/api/orders', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                order: {
+                  qrToken: activeQrProfile.qrToken,
+                  customerName: activeQrProfile.firstName,
+                  address: activeQrProfile.area || 'Balidih',
+                  jars: qty,
+                  amount: total,
+                  mode: 'delivery',
+                  modeLabel: 'QR 1-Tap Delivery',
+                  paymentMethod: '💵 Cash',
+                  referredBy: activeReferralCode || null,
+                }
+              })
+            });
+            const orderData = await orderRes.json().catch(() => ({}));
+            if (orderRes.ok && orderData?.ok) {
+              showFeedback(orderFeedback, `✅ 1-Tap QR Order #${orderData.orderId} (${qty} Jar • ₹${total}) confirm ho gaya!`);
+            } else {
+              showFeedback(orderFeedback, orderData?.error || 'QR order failed — neeche form se submit karein.', true);
+            }
+          } catch (_) {
+            showFeedback(orderFeedback, 'Network error — neeche form se submit karein.', true);
+          } finally {
+            quickBtn.disabled = false;
+            quickBtn.textContent = `💧 ${qty} Jar Abhi Mangwayein`;
+          }
+        });
+      }
+    } catch (_) {
+      // Ignore URL/QR lookup errors
+    }
   }
 
   function init() {
     setDefaultEventDate();
     applySiteSettingsToDom();
     initLiveTempoStrip();
+    fetchPublicConfigFromServer();
+    initLanguageToggle();
+    initPwaSupport();
+    initOrderTracker();
+    initSkipTodayModal();
+    initQrAndReferralFromUrl();
     initPlayableWaterDrop();
     initHeroWaveTitle();
     initPurifyVideoClip();
@@ -410,15 +789,12 @@
     bindOrderForm();
     renderRepeatOrderBanner();
     bindBulkCalculator();
-    bindSecretOwnerEntry();
-    bindOwnerDashboard();
     bindLabModal();
     bindVoiceOrderModal();
     bindParentsPlanModal();
     bindUpiCopy();
     initFooterAccordions();
     updateOrderPricing();
-    renderOwnerDashboard();
 
     window.addEventListener('pureaqua:settings-updated', applySiteSettingsToDom);
     window.addEventListener('storage', (ev) => {
@@ -795,27 +1171,27 @@
     const ctx = canvas.getContext('2d');
     const stages = [
       {
-        src: 'assets/story-plant.jpg',
+        src: 'assets/story-plant.webp',
         caption: '1/5 • Customer Ne Order Place Kiya! 📲',
         showBookingCard: true
       },
       {
-        src: 'assets/story-plant.jpg',
+        src: 'assets/story-plant.webp',
         caption: '2/5 • Pure Aqua Plant Se Fresh Jar Pack! 🏭',
         showBookingCard: false
       },
       {
-        src: 'assets/story-tempo.jpg',
+        src: 'assets/story-tempo.webp',
         caption: '3/5 • Tempo Turant Plant Se Nikal Gaya! 🚚',
         showBookingCard: false
       },
       {
-        src: 'assets/story-delivery.jpg',
+        src: 'assets/story-delivery.webp',
         caption: '4/5 • Ghar Ke Gate Par Safe Delivery! 🏠',
         showBookingCard: false
       },
       {
-        src: 'assets/purify-3.jpg',
+        src: 'assets/purify-3.webp',
         caption: '5/5 • Customer Khush! 100% Swachh Paani 😊',
         showBookingCard: false
       }
@@ -966,18 +1342,49 @@
         progressEl.style.width = `${((normalizedElapsed / TOTAL_MS) * 100).toFixed(1)}%`;
       }
 
-      window.requestAnimationFrame(renderFrame);
+      rafId = null;
+      if (inViewport && tabVisible) {
+        rafId = window.requestAnimationFrame(renderFrame);
+      }
+    }
+
+    let inViewport = true;
+    let tabVisible = typeof document !== 'undefined' ? !document.hidden : true;
+    let rafId = null;
+
+    function scheduleNextFrame() {
+      if (inViewport && tabVisible && !rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(renderFrame);
+      }
     }
 
     function togglePlay() {
       playing = !playing;
       if (toggleBtn) toggleBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
+      if (playing) scheduleNextFrame();
     }
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      const obs = new IntersectionObserver(
+        (entries) => {
+          inViewport = Boolean(entries[0]?.isIntersecting);
+          if (inViewport) scheduleNextFrame();
+        },
+        { threshold: 0.05 }
+      );
+      obs.observe(canvas);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      tabVisible = !document.hidden;
+      if (tabVisible) scheduleNextFrame();
+    });
 
     if (toggleBtn) toggleBtn.addEventListener('click', togglePlay);
     canvas.addEventListener('click', togglePlay);
 
-    window.requestAnimationFrame(renderFrame);
+    scheduleNextFrame();
   }
 
   // =========================================================================
@@ -1627,6 +2034,8 @@
       jars: qty,
       amount: pricing.total,
       status: 'pending_call',
+      referredBy: activeReferralCode || null,
+      qrToken: activeQrProfile?.qrToken || null,
       createdAt: formatCurrentTime(),
       _rawMeta: {
         name,
@@ -1700,6 +2109,13 @@
 
     if (payOnlineGatewayBtn) {
       payOnlineGatewayBtn.textContent = `💳 Pay ₹${order.amount.toLocaleString('en-IN')} Online (Instant Verified)`;
+    }
+    const refShareBtn = document.getElementById('referralWaShareBtn');
+    if (refShareBtn) {
+      const last4 = String(order.phone || '').replace(/\D/g, '').slice(-4) || 'FRIEND';
+      const inviteUrl = `${window.location.origin}/?ref=${encodeURIComponent(last4)}`;
+      const inviteMsg = `Pure Aqua Balidih se shuddh 20L RO paani ghar mangwayein (sirf ₹20/jar)! Mere referral link se apna pehla order book karein: ${inviteUrl}`;
+      refShareBtn.href = `https://wa.me/?text=${encodeURIComponent(inviteMsg)}`;
     }
     switchSlipView('summary');
 
@@ -1848,7 +2264,9 @@
         body: JSON.stringify({
           gateway: 'utr',
           utrNumber: utr,
+          orderId: order.id,
           localOrderId: order.id,
+          amount: order.amount,
           amountInr: order.amount
         })
       });
@@ -1915,11 +2333,15 @@
 
     const cfg = getSiteConfig();
     const isGatewayPaid = Boolean(paymentResult && (paymentResult.status === 'paid_verified' || paymentResult.status === 'paid_demo'));
-    const isUtrSubmitted = Boolean(paymentResult && paymentResult.status === 'utr_submitted');
+    const isUtrSubmitted = Boolean(
+      paymentResult &&
+      (paymentResult.status === 'utr_pending_owner_check' || paymentResult.status === 'utr_submitted')
+    );
 
     if (paymentResult) {
       order.paymentStatus = paymentResult.status;
       order.paymentId = paymentResult.paymentId || '';
+      order.utrNumber = paymentResult.utrNumber || '';
       order.gatewayOrderId = paymentResult.orderId || '';
       order.paymentMethod = paymentResult.method || 'UPI Online';
       order.verifiedAt = paymentResult.verifiedAt || formatCurrentTime();
@@ -1975,9 +2397,13 @@
 
     orders.unshift(order);
     saveOrders();
-    renderOwnerDashboard();
     spawnLiveToast(order);
     notifyOwnerBackend('order', order);
+    fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order })
+    }).catch(() => null);
 
     if (paymentResult) {
       if (paidReceiptBanner) paidReceiptBanner.classList.toggle('is-pending-utr', isUtrSubmitted);
@@ -1987,17 +2413,17 @@
             ? 'Payment Successful & Verified!'
             : paymentResult.status === 'paid_demo'
             ? 'Gateway Test Payment Successful!'
-            : 'UTR Submitted! Verification Pending';
+            : 'UTR Submit Ho Gaya — Owner PhonePe Check Pending';
       }
       if (paidReceiptSubtitle) {
         paidReceiptSubtitle.textContent = isUtrSubmitted
-          ? 'Aapka 12-digit UTR save ho gaya hai. Owner check karke dispatch karenge.'
+          ? '🟡 Confirmation ke baad Paid Receipt milegi. Owner PhonePe/Paytm check karke approve karenge.'
           : 'Payment cryptographically verified ho chuki hai. Order dispatch ke liye ready hai!';
       }
       if (paidReceiptRows) {
         paidReceiptRows.innerHTML = `
           <div class="slip-row"><span>Payment Status</span><strong>${
-            isUtrSubmitted ? '🟡 UTR Submitted' : paymentResult.status === 'paid_demo' ? '🧪 Verified (Test)' : '✅ PAID & VERIFIED'
+            isUtrSubmitted ? '🟡 Owner PhonePe Check Pending' : paymentResult.status === 'paid_demo' ? '🧪 Verified (Test)' : '✅ PAID & VERIFIED'
           }</strong></div>
           <div class="slip-row"><span>Payment Ref ID</span><strong>${escapeHtml(order.paymentId)}</strong></div>
           <div class="slip-row"><span>Order ID</span><strong>#${escapeHtml(order.id)}</strong></div>
@@ -2157,322 +2583,6 @@
   }
 
   // =========================================================================
-  // SECRET 5-TAP OWNER LOGIN (PIN 2026), LIVE CONTROL & LAB MODAL
-  // =========================================================================
-  function openPinModal() {
-    if (!ownerPinModal || !ownerPinBackdrop) return;
-    if (ownerPinError) ownerPinError.hidden = true;
-    if (ownerPinInput) ownerPinInput.value = '';
-    ownerPinModal.hidden = false;
-    ownerPinBackdrop.hidden = false;
-    document.body.style.overflow = 'hidden';
-    setTimeout(() => {
-      if (ownerPinInput) ownerPinInput.focus();
-    }, 60);
-  }
-
-  function closePinModal() {
-    if (ownerPinModal) ownerPinModal.hidden = true;
-    if (ownerPinBackdrop) ownerPinBackdrop.hidden = true;
-    document.body.style.overflow = '';
-  }
-
-  function bindSecretOwnerEntry() {
-    if (secretCopyrightTrigger) {
-      let tapCount = 0;
-      let tapTimer = null;
-
-      secretCopyrightTrigger.addEventListener('click', () => {
-        tapCount += 1;
-        if (tapTimer) clearTimeout(tapTimer);
-        if (tapCount >= 5) {
-          tapCount = 0;
-          openPinModal();
-          return;
-        }
-        tapTimer = setTimeout(() => {
-          tapCount = 0;
-        }, 2200);
-      });
-    }
-
-    if (closeOwnerPinBtn) closeOwnerPinBtn.addEventListener('click', closePinModal);
-    if (ownerPinBackdrop) ownerPinBackdrop.addEventListener('click', closePinModal);
-
-    if (ownerPinForm) {
-      ownerPinForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const entered = ownerPinInput ? ownerPinInput.value.trim() : '';
-        const expectedPin = String(getSiteConfig().adminPin || OWNER_PIN);
-        if (entered !== expectedPin) {
-          if (ownerPinError) {
-            ownerPinError.textContent = '❌ Galat PIN! Sahi 4-digit PIN daalein.';
-            ownerPinError.hidden = false;
-          }
-          if (ownerPinModal) {
-            ownerPinModal.classList.remove('pin-shake');
-            void ownerPinModal.offsetWidth;
-            ownerPinModal.classList.add('pin-shake');
-          }
-          if (ownerPinInput) {
-            ownerPinInput.value = '';
-            ownerPinInput.focus();
-          }
-          return;
-        }
-        closePinModal();
-        openOwnerDrawer('tempo');
-      });
-    }
-  }
-
-  function setEditorLiveMode(mode) {
-    editorLiveMode = mode === 'manual' ? 'manual' : 'auto';
-    const isManual = editorLiveMode === 'manual';
-    if (liveModeAutoBtn) {
-      liveModeAutoBtn.classList.toggle('active', !isManual);
-      liveModeAutoBtn.setAttribute('aria-selected', String(!isManual));
-    }
-    if (liveModeManualBtn) {
-      liveModeManualBtn.classList.toggle('active', isManual);
-      liveModeManualBtn.setAttribute('aria-selected', String(isManual));
-    }
-    if (istAutoPreviewBox) istAutoPreviewBox.hidden = isManual;
-    if (manualLiveControls) manualLiveControls.hidden = !isManual;
-  }
-
-  function syncLiveControlEditor() {
-    setEditorLiveMode(currentLiveState.mode);
-    if (ownerTempoInput && currentLiveState.message) {
-      ownerTempoInput.value = currentLiveState.message;
-    }
-    if (ownerTdsInput) {
-      ownerTdsInput.value = String(currentLiveState.tds || DEFAULT_TDS);
-    }
-  }
-
-  function switchOwnerTab(targetTab) {
-    document.querySelectorAll('.drawer-tab').forEach((b) => {
-      const active = b.getAttribute('data-tab') === targetTab;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-selected', String(active));
-    });
-    alertsTabPanel.hidden = targetTab !== 'alerts';
-    khataTabPanel.hidden = targetTab !== 'khata';
-    if (tempoTabPanel) tempoTabPanel.hidden = targetTab !== 'tempo';
-  }
-
-  function bindOwnerDashboard() {
-    closeOwnerDrawerBtn.addEventListener('click', closeOwnerDrawer);
-    ownerDrawerBackdrop.addEventListener('click', closeOwnerDrawer);
-
-    document.querySelectorAll('.drawer-tab').forEach((tabBtn) => {
-      tabBtn.addEventListener('click', () => {
-        switchOwnerTab(tabBtn.getAttribute('data-tab'));
-      });
-    });
-
-    if (liveModeAutoBtn) liveModeAutoBtn.addEventListener('click', () => setEditorLiveMode('auto'));
-    if (liveModeManualBtn) liveModeManualBtn.addEventListener('click', () => setEditorLiveMode('manual'));
-
-    document.querySelectorAll('.tempo-preset-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        setEditorLiveMode('manual');
-        if (ownerTempoInput) ownerTempoInput.value = btn.getAttribute('data-msg') || '';
-      });
-    });
-
-    if (saveTempoStatusBtn) {
-      saveTempoStatusBtn.addEventListener('click', () => {
-        const msg = ownerTempoInput ? ownerTempoInput.value.trim() : '';
-        const tdsVal = ownerTdsInput ? parseInt(ownerTdsInput.value, 10) : DEFAULT_TDS;
-        const safeTds = Number.isFinite(tdsVal) && tdsVal >= 10 ? Math.min(500, tdsVal) : DEFAULT_TDS;
-
-        if (editorLiveMode === 'manual' && !msg) {
-          showFeedback(tempoControlFeedback, 'Manual Live Mode mein koi preset chunein ya message likhein.', true);
-          if (ownerTempoInput) ownerTempoInput.focus();
-          return;
-        }
-
-        const nextPayload = {
-          mode: editorLiveMode,
-          message: editorLiveMode === 'manual' ? msg : '',
-          tds: safeTds
-        };
-
-        try {
-          localStorage.setItem(TEMPO_STATUS_KEY, JSON.stringify(nextPayload));
-        } catch (_) {
-          // Ignore
-        }
-        applyLiveStatus(nextPayload);
-        showFeedback(
-          tempoControlFeedback,
-          `✅ Saved & Updated! (${editorLiveMode === 'auto' ? 'Auto IST Mode' : 'Manual Mode'} • TDS: ${safeTds})`
-        );
-      });
-    }
-
-    document.querySelectorAll('.filter-chip').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        alertFilter = chip.getAttribute('data-filter');
-        document.querySelectorAll('.filter-chip').forEach((c) => c.classList.toggle('active', c === chip));
-        renderOrdersFeed();
-      });
-    });
-
-    ownerOrdersFeed.addEventListener('click', (e) => {
-      const confirmBtn = e.target.closest('[data-confirm-call]');
-      if (confirmBtn) return updateOrderStatus(confirmBtn.getAttribute('data-confirm-call'), 'ready_tempo');
-
-      const deliveredBtn = e.target.closest('[data-mark-delivered]');
-      if (deliveredBtn) return updateOrderStatus(deliveredBtn.getAttribute('data-mark-delivered'), 'delivered');
-
-      const rejectBtn = e.target.closest('[data-reject-fake]');
-      if (rejectBtn) {
-        const id = rejectBtn.getAttribute('data-reject-fake');
-        orders = orders.filter((o) => o.id !== id);
-        saveOrders();
-        renderOwnerDashboard();
-      }
-    });
-
-  }
-
-  function updateOrderStatus(id, nextStatus) {
-    orders = orders.map((o) => (o.id === id ? { ...o, status: nextStatus } : o));
-    saveOrders();
-    renderOwnerDashboard();
-  }
-
-  function openOwnerDrawer(initialTab = 'alerts') {
-    switchOwnerTab(typeof initialTab === 'string' ? initialTab : 'alerts');
-    ownerDrawer.hidden = false;
-    ownerDrawerBackdrop.hidden = false;
-    document.body.style.overflow = 'hidden';
-  }
-
-  function closeOwnerDrawer() {
-    ownerDrawer.hidden = true;
-    ownerDrawerBackdrop.hidden = true;
-    document.body.style.overflow = '';
-  }
-
-  function renderOwnerDashboard() {
-    const active = orders.filter((o) => o.status !== 'delivered').length;
-    if (tabAlertsCount) tabAlertsCount.textContent = active;
-    renderOrdersFeed();
-    renderDigitalKhata();
-  }
-
-  function getStatusMeta(status) {
-    if (status === 'pending_call') return { cls: 'pending_call', label: '🟡 Call Baaki' };
-    if (status === 'ready_tempo') return { cls: 'ready_tempo', label: '🔵 Tempo Ready' };
-    return { cls: 'delivered', label: '✅ Delivered' };
-  }
-
-  function renderOrdersFeed() {
-    const list = orders.filter((o) => alertFilter === 'all' || o.status === alertFilter);
-    if (!list.length) {
-      ownerOrdersFeed.innerHTML = `<p style="color:#64748b;text-align:center;padding:20px;">Is filter mein koi order nahi hai.</p>`;
-      return;
-    }
-
-    ownerOrdersFeed.innerHTML = list
-      .map((o) => {
-        const meta = getStatusMeta(o.status);
-        const payBadge =
-          o.paymentStatus === 'paid_verified'
-            ? `<span class="pay-status-chip is-paid">💚 PAID (${escapeHtml(o.paymentId)})</span>`
-            : o.paymentStatus === 'paid_demo'
-            ? `<span class="pay-status-chip is-paid">🧪 TEST PAID (${escapeHtml(o.paymentId)})</span>`
-            : o.paymentStatus === 'utr_submitted'
-            ? `<span class="pay-status-chip is-utr">🟡 UTR: ${escapeHtml(o.paymentId)}</span>`
-            : '';
-        return `
-          <article class="order-alert-card">
-            <div class="order-card-top">
-              <span class="mode-pill">${escapeHtml(o.modeLabel)}</span>
-              <span class="status-badge ${meta.cls}">${meta.label}</span>
-            </div>
-            <strong>${escapeHtml(o.customerName)}</strong> <small style="color:#64748b;">(${escapeHtml(o.id)} • ${escapeHtml(o.createdAt)})</small>
-            ${payBadge ? `<div style="margin-top:6px;">${payBadge}</div>` : ''}
-            <p class="order-meta">
-              <strong>Pata:</strong> ${escapeHtml(o.address)}<br/>
-              <strong>Landmark:</strong> ${escapeHtml(o.landmark)}<br/>
-              <strong>Samay:</strong> ${escapeHtml(o.slot)}<br/>
-              <strong>Order:</strong> ${o.jars} Jars • ₹${o.amount.toLocaleString('en-IN')}
-            </p>
-            <div class="order-contact-actions">
-              <a href="tel:+91${escapeHtml(o.phone)}" class="btn-mini-contact">📞 Call (${escapeHtml(o.phone)})</a>
-              <a href="${escapeHtml(o.gpsLink)}" target="_blank" rel="noopener noreferrer" class="btn-mini-contact">📍 Map ↗</a>
-            </div>
-            ${
-              o.status !== 'delivered'
-                ? `<div class="order-action-row">
-                    ${o.status === 'pending_call' ? `<button type="button" class="btn-confirm-call" data-confirm-call="${escapeHtml(o.id)}">✓ Confirm Call</button>` : ''}
-                    <button type="button" class="btn-mark-delivered" data-mark-delivered="${escapeHtml(o.id)}">Mark Delivered</button>
-                    <button type="button" class="btn-reject-fake" data-reject-fake="${escapeHtml(o.id)}">Hatayein</button>
-                  </div>`
-                : ''
-            }
-          </article>
-        `;
-      })
-      .join('');
-  }
-
-  function renderDigitalKhata() {
-    let totalJars = 0;
-    let totalRev = 0;
-    let pickupJars = 0;
-    let deliveryJars = 0;
-
-    orders.forEach((o) => {
-      totalJars += o.jars;
-      totalRev += o.amount;
-      if (o.mode === 'pickup') pickupJars += o.jars;
-      else deliveryJars += o.jars;
-    });
-
-    khataTotalJars.textContent = totalJars;
-    khataTotalRevenue.textContent = `₹${totalRev.toLocaleString('en-IN')}`;
-    khataPickupJars.textContent = pickupJars;
-    khataDeliveryJars.textContent = deliveryJars;
-
-    khataTableBody.innerHTML = orders
-      .map((o) => {
-        const meta = getStatusMeta(o.status);
-        return `
-          <tr>
-            <td><strong>${escapeHtml(o.customerName)}</strong><br/><small>${escapeHtml(o.phone)}</small></td>
-            <td>${escapeHtml(o.modeLabel)}</td>
-            <td>${o.jars}</td>
-            <td>₹${o.amount.toLocaleString('en-IN')}</td>
-            <td><span class="status-badge ${meta.cls}">${meta.label}</span></td>
-          </tr>
-        `;
-      })
-      .join('');
-  }
-
-  function spawnLiveToast(order) {
-    const toast = document.createElement('div');
-    toast.className = 'live-toast';
-    toast.innerHTML = `
-      <div class="toast-head">
-        <strong>✅ Order Saved (#${escapeHtml(order.id)})</strong>
-        <span>${escapeHtml(order.createdAt)}</span>
-      </div>
-      <div>${escapeHtml(order.customerName)} • ${order.jars} Jars (₹${order.amount.toLocaleString('en-IN')})</div>
-    `;
-    toastStack.appendChild(toast);
-    setTimeout(() => {
-      if (toast.parentNode) toast.remove();
-    }, 5500);
-  }
-
-  // =========================================================================
   // ROCK-SOLID VOICE ORDER (WEB SPEECH API + HINGLISH/ENGLISH + WHATSAPP)
   // =========================================================================
   const VOICE_WORD_NUMBERS = {
@@ -2531,81 +2641,6 @@
     }
 
     return 0;
-  }
-
-  function extractVoiceOrderDetails(rawText) {
-    const text = String(rawText || '').trim();
-    const ascii = toAsciiDigits(text);
-    const lower = ascii.toLowerCase();
-    const cfg = getSiteConfig();
-
-    const qty = extractJarQuantity(text);
-
-    // Extract 10-digit Indian phone if spoken
-    let phone = '';
-    const phoneMatch = ascii.match(/(?:\+?91[\s-]?)?([6-9]\d{9})/);
-    if (phoneMatch) phone = phoneMatch[1];
-
-    // Extract customer name (Hindi / Hinglish / English)
-    let customerName = '';
-    const namePatterns = [
-      /(?:मेरा नाम|नाम)\s+([^\s,।.!?]+(?:\s+[^\s,।.!?]+)?)(?:\s+(?:है|हूं|हूँ)|$|[,।.!?])/i,
-      /(?:mera naam|naam|my name is|i am|this is)\s+([a-z\u0900-\u097F]+(?:\s+[a-z\u0900-\u097F]+)?)(?:\s+(?:hai|hu|hoon|bol|speaking|se|from)|$|[,।.!?])/i,
-      /^([a-z\u0900-\u097F]+(?:\s+[a-z\u0900-\u097F]+)?)\s+(?:bol raha|bol rahi|बोल रहा|बोल रही)/i,
-    ];
-    for (let i = 0; i < namePatterns.length; i += 1) {
-      const m = text.match(namePatterns[i]);
-      if (m && m[1]) {
-        const candidate = m[1].trim();
-        if (candidate.length >= 2 && !/^(jar|jars|pani|paani|cash|upi|online|दो|एक)$/i.test(candidate)) {
-          customerName = candidate;
-          break;
-        }
-      }
-    }
-
-    // Extract payment mode
-    let paymentMode = '';
-    if (/\b(?:cash|नकद)\b|कैश/i.test(text)) {
-      paymentMode = 'Cash';
-    } else if (/\b(?:upi|phonepe|gpay|paytm|online|qr)\b|ऑनलाइन|यूपीआई/i.test(text)) {
-      paymentMode = 'UPI / Online';
-    }
-
-    // Extract delivery area from configured deliveryAreas or common Balidih landmarks
-    let area = '';
-    const areas = Array.isArray(cfg.deliveryAreas) ? cfg.deliveryAreas : [];
-    for (let i = 0; i < areas.length; i += 1) {
-      const a = String(areas[i] || '').trim();
-      if (!a) continue;
-      const firstWord = a.toLowerCase().split(/[\s/]+/)[0];
-      if (lower.includes(a.toLowerCase()) || (firstWord.length >= 4 && lower.includes(firstWord))) {
-        area = a;
-        break;
-      }
-    }
-    if (!area) {
-      const areaHints = [
-        ['balidih', 'Balidih Basti'],
-        ['बालीडीह', 'Balidih Basti'],
-        ['main road', 'Main Road'],
-        ['railway', 'Railway Colony'],
-        ['रेलवे', 'Railway Colony'],
-        ['station', 'Station Road'],
-        ['kurmidih', 'Kurmidih / Gorabali'],
-        ['gorabali', 'Kurmidih / Gorabali'],
-        ['biada', 'BIADA Industrial Area'],
-        ['kundori', 'Kundori / Sector Border'],
-      ];
-      for (let i = 0; i < areaHints.length; i += 1) {
-        if (lower.includes(areaHints[i][0])) {
-          area = areaHints[i][1];
-          break;
-        }
-      }
-    }
-
-    return { qty, customerName, area, paymentMode, phone };
   }
 
   function bindVoiceOrderModal() {
@@ -3068,20 +3103,19 @@
           jarQtyInput.value = String(Math.min(1000, qty));
           updateOrderPricing();
         }
-        const nameField = document.getElementById('customerName');
-        const phoneField = document.getElementById('customerPhone');
-        const addressField = document.getElementById('customerAddress');
-        const landmarkField = document.getElementById('customerLandmark');
-        if (details.customerName && nameField) nameField.value = details.customerName;
-        if (details.phone && phoneField) phoneField.value = details.phone;
-        if (details.area && addressField) {
-          const matchedOpt = Array.from(addressField.options || []).find((o) =>
+        if (details.customerName && custNameInput) custNameInput.value = details.customerName;
+        if (details.phone && custPhoneInput) custPhoneInput.value = details.phone;
+        if (details.area && custColonySelect) {
+          const matchedOpt = Array.from(custColonySelect.options || []).find((o) =>
             o.value.toLowerCase().includes(details.area.toLowerCase())
           );
-          if (matchedOpt) addressField.value = matchedOpt.value;
+          if (matchedOpt) custColonySelect.value = matchedOpt.value;
         }
-        if (details.paymentMode && landmarkField && !landmarkField.value.trim()) {
-          landmarkField.value = `Payment: ${details.paymentMode}`;
+        if (details.paymentMode && typeof setPaymentMethod === 'function') {
+          setPaymentMethod(details.paymentMode === 'Cash' ? '💵 Cash' : '📱 UPI');
+        }
+        if (details.paymentMode && homeLandmarkInput && !homeLandmarkInput.value.trim()) {
+          homeLandmarkInput.value = `Payment: ${details.paymentMode}`;
         }
         closeVoiceModal();
         const orderSection = document.getElementById('order');
@@ -3102,46 +3136,18 @@
   }
 
   // =========================================================================
-  // BOOK FOR PARENTS (MONTHLY PLAN) + FIREBASE SAVE + UPI/WHATSAPP ADVANCE
+  // BOOK FOR PARENTS (MONTHLY PLAN) + SERVER API SAVE + UPI/WHATSAPP ADVANCE
   // =========================================================================
   const PARENTS_PLAN_STORAGE_KEY = 'pure_aqua_parents_plans_v1';
-  const FIREBASE_PROJECT_ID = 'pure-aqua-balidih';
-  const FIREBASE_API_KEY = 'AIzaSyBzz97oGxIOQAb3wKWUnqgEoTYVfQjr-sc';
 
   async function saveParentsPlanToFirebase(planRecord) {
-    const docUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/settings/liveStatus`;
     try {
-      let existingList = [];
-      try {
-        const getRes = await fetch(`${docUrl}?key=${encodeURIComponent(FIREBASE_API_KEY)}`, { cache: 'no-store' });
-        if (getRes.ok) {
-          const doc = await getRes.json();
-          const raw = doc && doc.fields && doc.fields.parentPlansJson && doc.fields.parentPlansJson.stringValue;
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) existingList = parsed;
-          }
-        }
-      } catch (_) {
-        // Proceed with local record if read fails
-      }
-
-      const nextList = [planRecord, ...existingList].slice(0, 100);
-      const patchUrl =
-        `${docUrl}?updateMask.fieldPaths=parentPlansJson&updateMask.fieldPaths=adminUpdatedAt` +
-        `&key=${encodeURIComponent(FIREBASE_API_KEY)}`;
-
-      const patchRes = await fetch(patchUrl, {
-        method: 'PATCH',
+      const res = await fetch('/api/parents-plan', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fields: {
-            parentPlansJson: { stringValue: JSON.stringify(nextList) },
-            adminUpdatedAt: { stringValue: new Date().toISOString() }
-          }
-        })
+        body: JSON.stringify(planRecord)
       });
-      return patchRes.ok;
+      return res.ok;
     } catch (_) {
       return false;
     }
@@ -3323,8 +3329,6 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        closePinModal();
-        closeOwnerDrawer();
         closeOrderSlipModal();
         if (typeof closeVoiceOrderModalFn === 'function') closeVoiceOrderModalFn();
         if (typeof closeParentsPlanModalFn === 'function') closeParentsPlanModalFn();

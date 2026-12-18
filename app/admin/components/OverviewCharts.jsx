@@ -26,6 +26,7 @@ function shortDayLabel(iso) {
 
 export default function OverviewCharts({ customers = [], dispatches = [], orders = [] }) {
   const [chartMetric, setChartMetric] = useState("amount"); // amount | jars
+  const [hoveredDay, setHoveredDay] = useState(null);
 
   // Build real daily series from Khata transactions + Daily Dispatches (no fake data)
   const dailySeries = useMemo(() => {
@@ -161,25 +162,40 @@ export default function OverviewCharts({ customers = [], dispatches = [], orders
           </div>
         ) : (
           <div>
-            <div className="mb-4 flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-sm bg-sky-600" />
-                {chartMetric === "amount" ? "Billed (₹)" : "Jars Delivered"}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-sm bg-emerald-500" />
-                {chartMetric === "amount" ? "Collected (₹)" : "Empty Returned"}
-              </span>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-sm bg-sky-600" />
+                  {chartMetric === "amount" ? "Billed (₹)" : "Jars Delivered"}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-sm bg-emerald-500" />
+                  {chartMetric === "amount" ? "Collected (₹)" : "Empty Returned"}
+                </span>
+              </div>
+              {hoveredDay && (
+                <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-[11px] font-extrabold text-sky-900 tabular-nums dark:bg-sky-950 dark:text-cyan-300">
+                  {shortDayLabel(hoveredDay.iso)}:{" "}
+                  {chartMetric === "amount"
+                    ? `Bill ${money(hoveredDay.billed)} • Col ${money(hoveredDay.collected)}`
+                    : `${hoveredDay.jarsDelivered} del • ${hoveredDay.jarsReturned} ret`}
+                </span>
+              )}
             </div>
 
-            <div className="grid h-52 grid-cols-7 items-end gap-2 sm:gap-3 pt-4">
+            <div className="grid h-52 grid-cols-7 items-end gap-2 pt-4 sm:gap-3">
               {dailySeries.map((item) => {
                 const v1 = chartMetric === "amount" ? item.billed : item.jarsDelivered;
                 const v2 = chartMetric === "amount" ? item.collected : item.jarsReturned;
                 const h1 = Math.max(v1 > 0 ? 8 : 2, Math.round((v1 / maxVal) * 100));
                 const h2 = Math.max(v2 > 0 ? 8 : 2, Math.round((v2 / maxVal) * 100));
                 return (
-                  <div key={item.iso} className="group flex h-full flex-col items-center justify-end gap-2">
+                  <div
+                    key={item.iso}
+                    onMouseEnter={() => setHoveredDay(item)}
+                    onClick={() => setHoveredDay(item)}
+                    className="group flex h-full cursor-pointer flex-col items-center justify-end gap-2"
+                  >
                     <div className="flex w-full flex-1 items-end justify-center gap-1 sm:gap-1.5">
                       <div
                         title={`${shortDayLabel(item.iso)}: ${chartMetric === "amount" ? money(v1) : `${v1} jars`}`}
@@ -228,25 +244,58 @@ export default function OverviewCharts({ customers = [], dispatches = [], orders
             </div>
           </div>
 
-          {/* Khata Payment Mode Split */}
-          <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Khata UPI</p>
-              <p className="mt-1 text-lg font-black text-sky-900 tabular-nums">{money(breakdown.khataUpi)}</p>
-            </div>
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Khata Cash</p>
-              <p className="mt-1 text-lg font-black text-emerald-700 tabular-nums">{money(breakdown.khataCash)}</p>
-            </div>
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Dispatch UPI</p>
-              <p className="mt-1 text-base font-extrabold text-cyan-800 tabular-nums">{money(breakdown.dispatchUpi)}</p>
-            </div>
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Dispatch Cash</p>
-              <p className="mt-1 text-base font-extrabold text-emerald-700 tabular-nums">{money(breakdown.dispatchCash)}</p>
-            </div>
-          </div>
+          {/* Cash vs UPI SVG Donut Ring */}
+          {(() => {
+            const totalCash = breakdown.khataCash + breakdown.dispatchCash;
+            const totalUpi = breakdown.khataUpi + breakdown.dispatchUpi;
+            const totalMix = Math.max(1, totalCash + totalUpi);
+            const upiPct = totalCash + totalUpi > 0 ? Math.round((totalUpi / totalMix) * 100) : 0;
+            const cashPct = totalCash + totalUpi > 0 ? 100 - upiPct : 0;
+            const radius = 32;
+            const circ = 2 * Math.PI * radius;
+            const upiDash = (upiPct / 100) * circ;
+            return (
+              <div className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
+                <div className="relative size-20 shrink-0">
+                  <svg viewBox="0 0 80 80" className="size-full -rotate-90">
+                    <circle cx="40" cy="40" r={radius} fill="none" stroke="#10b981" strokeWidth="10" opacity="0.25" />
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r={radius}
+                      fill="none"
+                      stroke="#10b981"
+                      strokeWidth="10"
+                      strokeDasharray={`${circ} ${circ}`}
+                    />
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r={radius}
+                      fill="none"
+                      stroke="#0284c7"
+                      strokeWidth="10"
+                      strokeDasharray={`${upiDash} ${circ}`}
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <span className="absolute inset-0 grid place-items-center text-[11px] font-black text-slate-900 tabular-nums dark:text-white">
+                    {upiPct}%
+                  </span>
+                </div>
+                <div className="grid flex-1 grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <p className="font-bold text-sky-700 dark:text-cyan-400">UPI ({upiPct}%)</p>
+                    <p className="text-base font-black text-slate-900 tabular-nums dark:text-white">{money(totalUpi)}</p>
+                  </div>
+                  <div>
+                    <p className="font-bold text-emerald-700 dark:text-emerald-400">Cash ({cashPct}%)</p>
+                    <p className="text-base font-black text-slate-900 tabular-nums dark:text-white">{money(totalCash)}</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Website Orders Status */}
           <div className="flex items-center justify-between rounded-xl border border-sky-100 bg-sky-50/60 px-4 py-3 text-xs">

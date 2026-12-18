@@ -1,5 +1,16 @@
 import crypto from "crypto";
+import { getAdminFirestore } from "../../../../lib/firebaseAdmin";
 import { signDemoOrderToken } from "../create-order/route";
+
+function isFakeSequentialOrRepeatedUtr(utr) {
+  if (!/^\d{12}$/.test(utr)) return true;
+  if (/^(\d)\1{11}$/.test(utr)) return true; // e.g. 111111111111, 000000000000
+  if (/^(\d\d)\1{5}$/.test(utr)) return true; // e.g. 121212121212
+  const asc = "0123456789012345678901";
+  const desc = "9876543210987654321098";
+  if (asc.includes(utr) || desc.includes(utr)) return true; // e.g. 123456789012, 987654321098
+  return false;
+}
 
 function safeCompareHex(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
@@ -89,30 +100,71 @@ export async function POST(request) {
     });
   }
 
-  // 2. Direct UPI QR 12-Digit UTR Reference Submission
+  // 2. Direct UPI QR 12-Digit UTR Reference Submission (Strict Fraud + Duplicate Blocker)
   if (gateway === "utr") {
     const utr = String(body?.utrNumber || "").replace(/\D/g, "");
-    if (!/^\d{12}$/.test(utr) || /^(\d)\1{11}$/.test(utr)) {
+    const orderId = String(body?.orderId || "").trim().slice(0, 40) || `ORD-${Date.now()}`;
+    const amount = Math.max(0, Math.round(Number(body?.amount || 0)));
+
+    if (isFakeSequentialOrRepeatedUtr(utr)) {
       return Response.json(
-        { ok: false, verified: false, error: "Sahi 12-digit UPI Transaction / UTR Number daalein." },
+        { ok: false, verified: false, error: "Sahi 12-digit UPI Transaction / UTR Number daalein (fake ya sequential number allowed nahi hai)." },
         { status: 400 }
       );
+    }
+
+    const adminInit = getAdminFirestore();
+    if (adminInit.ok) {
+      try {
+        const db = adminInit.db;
+        const utrRef = db.collection("used_utrs").doc(utr);
+        const existingUtr = await utrRef.get();
+        if (existingUtr.exists && existingUtr.data()?.status !== "rejected") {
+          return Response.json(
+            {
+              ok: false,
+              verified: false,
+              error: "Ye UTR number pehle use ho chuka hai — naya valid UTR daalein.",
+            },
+            { status: 409 }
+          );
+        }
+
+        await utrRef.set({
+          utr,
+          orderId,
+          amount,
+          status: "pending",
+          submittedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        return Response.json(
+          { ok: false, verified: false, error: err?.message || "UTR verification storage error." },
+          { status: 502 }
+        );
+      }
     }
 
     return Response.json({
       ok: true,
       verified: false,
       isDemo: false,
-      status: "utr_submitted",
+      status: "utr_pending_owner_check",
       utrNumber: utr,
       paymentId: `UTR-${utr}`,
-      method: "UPI QR (UTR Verification)",
+      method: "UPI QR (Owner Verification Pending)",
       verifiedAt,
     });
   }
 
-  // 3. Sandbox Demo Checkout Token Verification (when Razorpay keys aren't added yet)
+  // 3. Sandbox Demo Checkout Token Verification (blocked in production)
   if (gateway === "demo_test") {
+    if (process.env.NODE_ENV === "production") {
+      return Response.json(
+        { ok: false, verified: false, error: "Test payment simulation is disabled in production." },
+        { status: 403 }
+      );
+    }
     const orderId = String(body?.orderId || "").trim();
     const amountPaise = Math.round(Number(body?.amountPaise || 0));
     const token = String(body?.token || "").trim();

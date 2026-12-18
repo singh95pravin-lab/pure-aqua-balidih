@@ -17,7 +17,7 @@ export default function HeroAndRates() {
                 <div className="hero-header hero-left-col">
                   <div className="trust-badge">
                     <span id="heroTdsText">💧 Aaj ka TDS: 78 (Meetha Paani) • UV Pure • Sealed Jar</span>
-                    <button type="button" className="trust-lab-link" id="openLabReportBtn">Lab Report</button>
+                    <button type="button" className="trust-lab-link" id="openLabReportBtn" data-i18n="open_lab_report">Lab Report</button>
                   </div>
 
                   {/* Admin-Controlled Hero Festival / Offer Strip */}
@@ -40,10 +40,10 @@ export default function HeroAndRates() {
       
                   
                   <div className="hero-cta-row">
-                    <a href="tel:+919798093596" id="heroCallBtn" className="btn-pill btn-pill-call">
+                    <a href="tel:+919798093596" id="heroCallBtn" className="btn-pill btn-pill-call" data-i18n="hero_call_btn">
                       📞 ORDER ON CALL
                     </a>
-                    <a href="#order" className="btn-pill btn-pill-order" id="heroOrderNowBtn">
+                    <a href="#order" className="btn-pill btn-pill-order" id="heroOrderNowBtn" data-i18n="hero_order_btn">
                       💧 ORDER NOW
                     </a>
                   </div>
@@ -53,7 +53,7 @@ export default function HeroAndRates() {
                 <div className="hero-video-col" id="heroVideoCol">
                   <div className="hero-video-card" id="purifyVideoCard">
                     <div className="video-top-overlay">
-                      <span className="video-live-pill"><span className="v-dot"></span> Order → Delivery Live</span>
+                      <span className="video-live-pill"><span className="v-dot"></span> <span data-i18n="video_live_pill">Order → Delivery Live</span></span>
                       <button type="button" className="video-toggle-btn" id="purifyPlayToggleBtn" aria-label="Video Play ya Pause karein">⏸ Pause</button>
                     </div>
                     <canvas id="purifyVideoCanvas" width="640" height="400" aria-label="Pure Aqua order to doorstep delivery clip"></canvas>
@@ -71,7 +71,7 @@ export default function HeroAndRates() {
               <div className="rate-cards-grid" aria-label="Pure Aqua 20L Jar Plans">
                 <article className="rate-card rate-card-plant glass-product-card">
                   <div className="rate-top">
-                    <span className="rate-chip chip-teal">🏭 Plant Pickup</span>
+                    <span className="rate-chip chip-teal" data-i18n="chip_pickup">🏭 Plant Pickup</span>
                     <div className="rate-price price-teal" id="rateCardPlantPrice">₹10 <span>/ jar</span></div>
                   </div>
                   <div className="slide-product-row">
@@ -86,7 +86,7 @@ export default function HeroAndRates() {
       
                 <article className="rate-card rate-card-featured glass-product-card">
                   <div className="rate-top">
-                    <span className="rate-chip chip-blue">🚚 Home Delivery</span>
+                    <span className="rate-chip chip-blue" data-i18n="chip_delivery">🚚 Home Delivery</span>
                     <div className="rate-price price-blue" id="rateCardDeliveryPrice">₹20 <span>/ jar</span></div>
                   </div>
                   <div className="slide-product-row">
@@ -111,7 +111,7 @@ export default function HeroAndRates() {
                       <p id="rateCardBulkDesc" data-i18n="rate_bulk_desc">Party, Puja, Bhandara, Office ya kisi bhi Function ke liye 100+ Jars par automatic 10% OFF.</p>
                     </div>
                   </div>
-                  <button type="button" className="rate-action rate-action-btn action-indigo" data-pick-mode="bulk">Bulk Booking Karein →</button>
+                  <button type="button" className="rate-action rate-action-btn action-indigo" data-pick-mode="bulk" data-i18n="rate_bulk_cta">Bulk Booking Karein →</button>
                 </article>
               </div>
       

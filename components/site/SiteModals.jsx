@@ -5,44 +5,44 @@ export default function SiteModals() {
         <div className="modal-dialog modal-lab-cert" id="labReportModal" role="dialog" aria-modal="true" aria-labelledby="labModalTitle" hidden={true}>
           <div className="lab-cert-header">
             <div>
-              <span className="lab-cert-eyebrow">CERTIFIED DRINKING WATER TEST REPORT • BIS IS 14543</span>
-              <h3 id="labModalTitle">Pure Aqua RO Plant — Quality Certificate</h3>
+              <span className="lab-cert-eyebrow" data-i18n="lab_eyebrow">CERTIFIED DRINKING WATER TEST REPORT • BIS IS 14543</span>
+              <h3 id="labModalTitle" data-i18n="lab_title">Pure Aqua RO Plant — Quality Certificate</h3>
             </div>
             <button type="button" className="drawer-close" id="closeLabModalBtn" aria-label="Band karein">✕</button>
           </div>
           <div className="modal-body">
             <div className="lab-cert-meta">
-              <div><span>Lab Ref No.</span><strong>JH-BOK/PA-078</strong></div>
-              <div><span>Test Date</span><strong id="labReportDate">Today</strong></div>
-              <div id="labFssaiRow" hidden={true}><span>FSSAI Reg.</span><strong id="labFssaiNumber"></strong></div>
-              <div className="lab-stamp-wrap"><span className="lab-cert-stamp">✔ CERTIFIED SAFE</span></div>
+              <div><span data-i18n="lab_ref_lbl">Lab Ref No.</span><strong>JH-BOK/PA-078</strong></div>
+              <div><span data-i18n="lab_date_lbl">Test Date</span><strong id="labReportDate" data-i18n="lab_date_today">Today</strong></div>
+              <div id="labFssaiRow" hidden={true}><span data-i18n="lab_fssai_lbl">FSSAI Reg.</span><strong id="labFssaiNumber"></strong></div>
+              <div className="lab-stamp-wrap"><span className="lab-cert-stamp" data-i18n="lab_stamp">✔ CERTIFIED SAFE</span></div>
             </div>
       
             <table className="lab-table">
               <thead>
                 <tr>
-                  <th>Test Parameter</th>
-                  <th>Pure Aqua</th>
-                  <th>BIS Limit</th>
-                  <th>Result</th>
+                  <th data-i18n="lab_th_param">Test Parameter</th>
+                  <th data-i18n="lab_th_ours">Pure Aqua</th>
+                  <th data-i18n="lab_th_limit">BIS Limit</th>
+                  <th data-i18n="lab_th_result">Result</th>
                 </tr>
               </thead>
               <tbody>
-                <tr><td>Total Dissolved Solids (TDS)</td><td id="labModalTdsCell"><strong>78 ppm</strong></td><td>50 – 500 ppm</td><td className="status-pass">Optimal (Meetha)</td></tr>
-                <tr><td>pH Level (25°C)</td><td><strong>7.4</strong></td><td>6.5 – 8.5</td><td className="status-pass">Balanced</td></tr>
-                <tr><td>Turbidity (Saafpan)</td><td><strong>0.18 NTU</strong></td><td>Max 1.0 NTU</td><td className="status-pass">Crystal Clear</td></tr>
-                <tr><td>Total Hardness (CaCO₃)</td><td><strong>32 mg/L</strong></td><td>Max 200 mg/L</td><td className="status-pass">Soft Water</td></tr>
-                <tr><td>E. Coli &amp; Coliform Bacteria</td><td><strong>Absent / 100ml</strong></td><td>Absent</td><td className="status-pass">100% Hygienic</td></tr>
-                <tr><td>Heavy Metals (Lead / Arsenic)</td><td><strong>Not Detected</strong></td><td>Nil</td><td className="status-pass">Pass • Safe</td></tr>
+                <tr><td data-i18n="lab_p1">Total Dissolved Solids (TDS)</td><td id="labModalTdsCell"><strong>78 ppm</strong></td><td>50 – 500 ppm</td><td className="status-pass" data-i18n="lab_r1">Optimal (Meetha)</td></tr>
+                <tr><td data-i18n="lab_p2">pH Level (25°C)</td><td><strong>7.4</strong></td><td>6.5 – 8.5</td><td className="status-pass" data-i18n="lab_r2">Balanced</td></tr>
+                <tr><td data-i18n="lab_p3">Turbidity (Saafpan)</td><td><strong>0.18 NTU</strong></td><td>Max 1.0 NTU</td><td className="status-pass" data-i18n="lab_r3">Crystal Clear</td></tr>
+                <tr><td data-i18n="lab_p4">Total Hardness (CaCO₃)</td><td><strong>32 mg/L</strong></td><td>Max 200 mg/L</td><td className="status-pass" data-i18n="lab_r4">Soft Water</td></tr>
+                <tr><td data-i18n="lab_p5">E. Coli &amp; Coliform Bacteria</td><td><strong data-i18n="lab_v5">Absent / 100ml</strong></td><td data-i18n="lab_l5">Absent</td><td className="status-pass" data-i18n="lab_r5">100% Hygienic</td></tr>
+                <tr><td data-i18n="lab_p6">Heavy Metals (Lead / Arsenic)</td><td><strong data-i18n="lab_v6">Not Detected</strong></td><td data-i18n="lab_l6">Nil</td><td className="status-pass" data-i18n="lab_r6">Pass • Safe</td></tr>
               </tbody>
             </table>
       
             <div className="lab-cert-footer">
               <div className="lab-sign-block">
-                <strong>Quality Verified • Balidih RO Plant</strong>
-                <small>Sample Source: Automated RO + UV + Mineralizer Bay (Near Balidih Rly Crossing)</small>
+                <strong data-i18n="lab_footer_title">Quality Verified • Balidih RO Plant</strong>
+                <small data-i18n="lab_footer_sub">Sample Source: Automated RO + UV + Mineralizer Bay (Near Balidih Rly Crossing)</small>
               </div>
-              <button type="button" className="btn btn-primary btn-sm" id="closeLabModalOkBtn">Band Karein</button>
+              <button type="button" className="btn btn-primary btn-sm" id="closeLabModalOkBtn" data-i18n="btn_close">Band Karein</button>
             </div>
           </div>
         </div>
@@ -52,8 +52,8 @@ export default function SiteModals() {
         <div className="modal-dialog modal-order-slip" id="orderSlipModal" role="dialog" aria-modal="true" aria-labelledby="orderSlipTitle" hidden={true}>
           <div className="slip-receipt-head">
             <div>
-              <span className="slip-eyebrow">PURE AQUA BALIDIH • SECURE ORDER &amp; PAYMENT</span>
-              <h3 id="orderSlipTitle">Order Summary <span className="slip-order-id" id="slipOrderIdBadge">#PA-000</span></h3>
+              <span className="slip-eyebrow" data-i18n="slip_eyebrow">PURE AQUA BALIDIH • SECURE ORDER &amp; PAYMENT</span>
+              <h3 id="orderSlipTitle"><span data-i18n="slip_title_prefix">Order Summary</span> <span className="slip-order-id" id="slipOrderIdBadge">#PA-000</span></h3>
             </div>
             <button type="button" className="drawer-close" id="closeOrderSlipBtn" aria-label="Band karein">✕</button>
           </div>
@@ -63,29 +63,29 @@ export default function SiteModals() {
             <div id="slipSummaryView">
               <div className="slip-rows" id="orderSlipDetails"></div>
               <div className="slip-total-banner">
-                <span>Total Payable</span>
+                <span data-i18n="slip_total_payable">Total Payable</span>
                 <strong id="slipTotalAmount">₹20</strong>
               </div>
               <div className="slip-modal-actions">
-                <button type="button" className="btn btn-gateway-pay btn-block btn-lg" id="payOnlineGatewayBtn">
+                <button type="button" className="btn btn-gateway-pay btn-block btn-lg" id="payOnlineGatewayBtn" data-i18n="slip_pay_online_btn">
                   💳 Pay Online Now (Instant Verified UPI)
                 </button>
-                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="confirmSlipWaBtn">
+                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="confirmSlipWaBtn" data-i18n="slip_wa_cash_btn">
                   💬 Cash / WhatsApp Pe Order Confirm Karein
                 </a>
-                <button type="button" className="btn btn-outline btn-block btn-sm" id="editOrderSlipBtn">
+                <button type="button" className="btn btn-outline btn-block btn-sm" id="editOrderSlipBtn" data-i18n="slip_edit_btn">
                   ✏️ Details Badlein
                 </button>
               </div>
 
               <div id="referralShareStrip" style={{ marginTop: "14px", padding: "12px 14px", borderRadius: "14px", background: "linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)", border: "1px solid #bae6fd", textAlign: "left" }}>
-                <div style={{ fontSize: "0.84rem", fontWeight: 800, color: "#0c4a6e" }}>
+                <div style={{ fontSize: "0.84rem", fontWeight: 800, color: "#0c4a6e" }} data-i18n="referral_title">
                   🎁 Padosi Jodo — 1 FREE Jar!
                 </div>
-                <p style={{ margin: "4px 0 10px", fontSize: "0.78rem", color: "#334155", lineHeight: 1.4 }}>
+                <p style={{ margin: "4px 0 10px", fontSize: "0.78rem", color: "#334155", lineHeight: 1.4 }} data-i18n="referral_desc">
                   Apne 3 padosiyon ka pehla order karwayein, agla 1 Jar FREE payein!
                 </p>
-                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block btn-sm" id="referralWaShareBtn">
+                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block btn-sm" id="referralWaShareBtn" data-i18n="referral_wa_btn">
                   💬 WhatsApp Pe Share Karein
                 </a>
               </div>
@@ -93,18 +93,18 @@ export default function SiteModals() {
 
             {/* State B: Secure Gateway Checkout Panel (Fallback UTR + Sandbox Test when Razorpay keys pending) */}
             <div id="slipGatewayView" hidden={true}>
-              <div className="gateway-secure-badge" id="gatewayModeBadge">🔒 Pure Aqua Secure Payment Gateway</div>
+              <div className="gateway-secure-badge" id="gatewayModeBadge" data-i18n="gateway_badge">🔒 Pure Aqua Secure Payment Gateway</div>
               <div className="gateway-qr-box">
-                <p className="gateway-qr-amount">Payable Amount: <strong id="gatewayPayAmount">₹20</strong></p>
+                <p className="gateway-qr-amount"><span data-i18n="gateway_amount_lbl">Payable Amount:</span> <strong id="gatewayPayAmount">₹20</strong></p>
                 <img src="/assets/phonepe-qr.jpg" alt="PhonePe QR Scanner" className="gateway-qr-img" />
-                <a href="#" className="btn btn-primary btn-sm" id="gatewayUpiAppLink">📱 PhonePe / GPay / Paytm App Kholein</a>
+                <a href="#" className="btn btn-primary btn-sm" id="gatewayUpiAppLink" data-i18n="gateway_upi_btn">📱 PhonePe / GPay / Paytm App Kholein</a>
               </div>
 
               <div className="gateway-utr-box">
-                <label htmlFor="gatewayUtrInput">Payment karne ke baad <strong>12-digit UTR / Ref Number</strong> daalein:</label>
+                <label htmlFor="gatewayUtrInput" data-i18n="gateway_utr_lbl">Payment karne ke baad 12-digit UTR / Ref Number daalein:</label>
                 <div className="gateway-utr-row">
-                  <input type="text" id="gatewayUtrInput" inputMode="numeric" maxLength="12" placeholder="12-digit UTR (e.g. 432198765432)" />
-                  <button type="button" className="btn btn-whatsapp-cta btn-sm" id="verifyUtrBtn">✓ Verify UTR</button>
+                  <input type="text" id="gatewayUtrInput" inputMode="numeric" maxLength="12" placeholder="12-digit UTR (e.g. 432198765432)" data-i18n-placeholder="ph_utr" />
+                  <button type="button" className="btn btn-whatsapp-cta btn-sm" id="verifyUtrBtn" data-i18n="gateway_verify_btn">✓ Verify UTR</button>
                 </div>
                 <p className="form-feedback error" id="gatewayErrorBox" hidden={true}></p>
               </div>
@@ -118,7 +118,7 @@ export default function SiteModals() {
                 </div>
               )}
 
-              <button type="button" className="btn btn-outline btn-block btn-sm" id="backToSlipSummaryBtn" style={{ marginTop: "10px" }}>
+              <button type="button" className="btn btn-outline btn-block btn-sm" id="backToSlipSummaryBtn" style={{ marginTop: "10px" }} data-i18n="gateway_back_btn">
                 ← Wapas Order Summary Par
               </button>
             </div>
@@ -138,12 +138,12 @@ export default function SiteModals() {
               </div>
               <div className="slip-rows" id="paidReceiptRows"></div>
               <div className="slip-modal-actions">
-                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="paidReceiptWaLink">
+                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="paidReceiptWaLink" data-i18n="paid_wa_btn">
                   💬 Verified Paid Receipt WhatsApp Pe Bhejein
                 </a>
                 <div className="gateway-receipt-btn-row">
-                  <button type="button" className="btn btn-outline btn-sm" id="printPaidReceiptBtn">🖨️ Print Receipt</button>
-                  <button type="button" className="btn btn-primary btn-sm" id="donePaidReceiptBtn">✓ Done</button>
+                  <button type="button" className="btn btn-outline btn-sm" id="printPaidReceiptBtn" data-i18n="paid_print_btn">🖨️ Print Receipt</button>
+                  <button type="button" className="btn btn-primary btn-sm" id="donePaidReceiptBtn" data-i18n="btn_done">✓ Done</button>
                 </div>
               </div>
             </div>
@@ -155,8 +155,8 @@ export default function SiteModals() {
         <div className="modal-dialog modal-parents-plan" id="parentsPlanModal" role="dialog" aria-modal="true" aria-labelledby="parentsPlanTitle" hidden={true}>
           <div className="slip-receipt-head">
             <div>
-              <span className="slip-eyebrow">PURE AQUA BALIDIH • PARENTS MONTHLY PLAN</span>
-              <h3 id="parentsPlanTitle">🏡 Parents Ke Liye Book Karein</h3>
+              <span className="slip-eyebrow" data-i18n="parents_modal_eyebrow">PURE AQUA BALIDIH • PARENTS MONTHLY PLAN</span>
+              <h3 id="parentsPlanTitle" data-i18n="parents_modal_title">🏡 Parents Ke Liye Book Karein</h3>
             </div>
             <button type="button" className="drawer-close" id="closeParentsPlanBtn" aria-label="Band karein">✕</button>
           </div>
@@ -174,27 +174,27 @@ export default function SiteModals() {
 
               <form id="parentsPlanForm" className="clean-form" style={{ marginTop: "12px" }} noValidate={true}>
                 <div className="form-group">
-                  <label htmlFor="parentName">Parent&apos;s Name (Mata / Pita ka Naam) *</label>
-                  <input type="text" id="parentName" placeholder="Jaise: Ramashish Singh" required={true} />
+                  <label htmlFor="parentName" data-i18n="lbl_parent_name">Parent&apos;s Name (Mata / Pita ka Naam) *</label>
+                  <input type="text" id="parentName" placeholder="Jaise: Ramashish Singh" data-i18n-placeholder="ph_parent_name" required={true} />
                 </div>
                 <div className="form-group">
-                  <label htmlFor="parentAddress">Village / Address (Balidih / Gaon ka Pata) *</label>
-                  <input type="text" id="parentAddress" placeholder="Jaise: Balidih Basti, Near Shiv Mandir" required={true} />
+                  <label htmlFor="parentAddress" data-i18n="lbl_parent_addr">Village / Address (Balidih / Gaon ka Pata) *</label>
+                  <input type="text" id="parentAddress" placeholder="Jaise: Balidih Basti, Near Shiv Mandir" data-i18n-placeholder="ph_parent_addr" required={true} />
                 </div>
                 <div className="form-row">
                   <div className="form-group">
-                    <label htmlFor="parentPhone">Phone (Parent / Ghar ka Mobile) *</label>
-                    <input type="tel" id="parentPhone" maxLength={14} placeholder="10-digit mobile number" required={true} />
+                    <label htmlFor="parentPhone" data-i18n="lbl_parent_phone">Phone (Parent / Ghar ka Mobile) *</label>
+                    <input type="tel" id="parentPhone" maxLength={14} placeholder="10-digit mobile number" data-i18n-placeholder="ph_parent_phone" required={true} />
                   </div>
                   <div className="form-group">
-                    <label htmlFor="payerName">Payer&apos;s Name (Aapka Naam) *</label>
-                    <input type="text" id="payerName" placeholder="Jaise: Rahul (Delhi se)" required={true} />
+                    <label htmlFor="payerName" data-i18n="lbl_payer_name">Payer&apos;s Name (Aapka Naam) *</label>
+                    <input type="text" id="payerName" placeholder="Jaise: Rahul (Delhi se)" data-i18n-placeholder="ph_payer_name" required={true} />
                   </div>
                 </div>
 
                 <p className="form-feedback error" id="parentsPlanError" role="alert" hidden={true}></p>
 
-                <button type="submit" className="btn btn-primary btn-block" id="submitParentsPlanBtn" style={{ marginTop: "12px" }}>
+                <button type="submit" className="btn btn-primary btn-block" id="submitParentsPlanBtn" style={{ marginTop: "12px" }} data-i18n="parents_submit_btn">
                   ✓ Save &amp; Proceed to Advance UPI / WhatsApp
                 </button>
               </form>
@@ -204,16 +204,16 @@ export default function SiteModals() {
               <div className="paid-success-hero">
                 <span className="paid-check-circle">✓</span>
                 <h4>Parents Plan Saved! (<span id="parentsPlanSavedId">#PP-101</span>)</h4>
-                <p id="parentsPlanConfirmSummary">Aapka monthly plan Firebase mein save ho gaya hai.</p>
+                <p id="parentsPlanConfirmSummary" data-i18n="parents_saved_sub">Aapka monthly plan Firebase mein save ho gaya hai.</p>
               </div>
               <div className="slip-modal-actions" style={{ marginTop: "14px" }}>
-                <a href="#" className="btn btn-gateway-pay btn-block" id="parentsUpiPayLink">
+                <a href="#" className="btn btn-gateway-pay btn-block" id="parentsUpiPayLink" data-i18n="parents_upi_btn">
                   💳 Pay Advance via UPI App
                 </a>
-                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="parentsWaConfirmLink">
+                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="parentsWaConfirmLink" data-i18n="parents_wa_btn">
                   💬 WhatsApp Pe Advance Confirmation Bhejein
                 </a>
-                <button type="button" className="btn btn-outline btn-block btn-sm" id="doneParentsPlanBtn">
+                <button type="button" className="btn btn-outline btn-block btn-sm" id="doneParentsPlanBtn" data-i18n="btn_done">
                   ✓ Done
                 </button>
               </div>
@@ -226,7 +226,7 @@ export default function SiteModals() {
         <div className="modal-dialog modal-voice-order" id="voiceOrderModal" role="dialog" aria-modal="true" aria-labelledby="voiceOrderTitle" hidden={true}>
           <div className="slip-receipt-head">
             <div>
-              <span className="slip-eyebrow">PURE AQUA BALIDIH • 1-TAP VOICE BOOKING</span>
+              <span className="slip-eyebrow" data-i18n="voice_eyebrow">PURE AQUA BALIDIH • 1-TAP VOICE BOOKING</span>
               <h3 id="voiceOrderTitle" data-i18n="voice_modal_title">🎤 Bol kar Order karein</h3>
             </div>
             <button type="button" className="drawer-close" id="closeVoiceOrderBtn" aria-label="Voice Order band karein">✕</button>
@@ -235,12 +235,12 @@ export default function SiteModals() {
           <div className="modal-body voice-modal-body">
             {/* Language Toggle Pill */}
             <div className="voice-lang-bar" id="voiceLangBar">
-              <span className="voice-lang-label">Bhasha (Language):</span>
+              <span className="voice-lang-label" data-i18n="voice_lang_label">Bhasha (Language):</span>
               <div className="voice-lang-pills" role="group" aria-label="Voice recognition language">
-                <button type="button" className="voice-lang-pill active" data-voice-lang="hi-IN" id="voiceLangHiBtn" aria-pressed="true">
+                <button type="button" className="voice-lang-pill active" data-voice-lang="hi-IN" id="voiceLangHiBtn" aria-pressed="true" data-i18n="voice_lang_hi">
                   🇮🇳 Hindi / Hinglish
                 </button>
-                <button type="button" className="voice-lang-pill" data-voice-lang="en-IN" id="voiceLangEnBtn" aria-pressed="false">
+                <button type="button" className="voice-lang-pill" data-voice-lang="en-IN" id="voiceLangEnBtn" aria-pressed="false" data-i18n="voice_lang_en">
                   🔤 English
                 </button>
               </div>
@@ -249,8 +249,8 @@ export default function SiteModals() {
             {/* State: Unsupported Browser or Insecure Origin Fallback */}
             <div className="voice-state-box voice-unsupported-box" id="voiceUnsupportedBox" hidden={true}>
               <div className="voice-fallback-icon" aria-hidden="true">💬</div>
-              <h4 id="voiceUnsupportedTitle">Direct WhatsApp se Voice Order Bhejein</h4>
-              <p id="voiceUnsupportedDesc">
+              <h4 id="voiceUnsupportedTitle" data-i18n="voice_unsup_title">Direct WhatsApp se Voice Order Bhejein</h4>
+              <p id="voiceUnsupportedDesc" data-i18n="voice_unsup_desc">
                 Aapka browser direct mic speech support nahi karta — neeche button dabayein aur seedhe WhatsApp par voice note ya message bhej dein!
               </p>
               <a
@@ -259,6 +259,7 @@ export default function SiteModals() {
                 rel="noopener noreferrer"
                 className="btn btn-whatsapp-cta btn-block"
                 id="voiceFallbackWaBtn"
+                data-i18n="voice_wa_note_btn"
               >
                 💬 Direct WhatsApp pe Voice Note bhejein
               </a>
@@ -285,12 +286,12 @@ export default function SiteModals() {
               </div>
               <p className="voice-listening-title">
                 <span className="voice-live-dot" aria-hidden="true"></span>
-                Sun raha hoon... boliye
+                <span data-i18n="voice_listening_title">Sun raha hoon... boliye</span>
               </p>
-              <div className="voice-live-transcript" id="voiceLivePreview" aria-live="polite">
+              <div className="voice-live-transcript" id="voiceLivePreview" aria-live="polite" data-i18n="voice_live_preview">
                 Aapki aawaz sunte hi yahan likha jayega...
               </div>
-              <button type="button" className="btn voice-stop-btn" id="voiceStopBtn">
+              <button type="button" className="btn voice-stop-btn" id="voiceStopBtn" data-i18n="voice_stop_btn">
                 ⏹ Stop karein
               </button>
             </div>
@@ -299,7 +300,7 @@ export default function SiteModals() {
             <div className="voice-state-box voice-error-box" id="voiceErrorBox" role="alert" hidden={true}>
               <p className="voice-error-msg" id="voiceErrorText">Mic permission allow karein browser settings se.</p>
               <div className="voice-error-actions">
-                <button type="button" className="btn btn-primary btn-sm" id="voiceRetryBtn">
+                <button type="button" className="btn btn-primary btn-sm" id="voiceRetryBtn" data-i18n="voice_retry_btn">
                   🔄 Dobara Bolein (Retry)
                 </button>
                 <a
@@ -308,6 +309,7 @@ export default function SiteModals() {
                   rel="noopener noreferrer"
                   className="btn btn-whatsapp-cta btn-sm"
                   id="voiceErrorWaLink"
+                  data-i18n="voice_wa_note_btn"
                 >
                   💬 Direct WhatsApp pe Voice Note bhejein
                 </a>
@@ -316,7 +318,7 @@ export default function SiteModals() {
 
             {/* State: Transcript Ready */}
             <div className="voice-state-box voice-result-box" id="voiceResultBox" hidden={true}>
-              <label htmlFor="voiceTranscriptInput" className="voice-edit-label">
+              <label htmlFor="voiceTranscriptInput" className="voice-edit-label" data-i18n="voice_edit_label">
                 Aapka Order (koi shabd badalna ho toh edit karein):
               </label>
               <textarea
@@ -324,6 +326,7 @@ export default function SiteModals() {
                 className="voice-transcript-textarea"
                 rows={3}
                 placeholder="Yahan aapka bola hua order dikhega..."
+                data-i18n-placeholder="ph_voice_transcript"
               ></textarea>
 
               <div className="voice-jar-detected-pill" id="voiceJarHighlight" hidden={true}>
@@ -340,10 +343,11 @@ export default function SiteModals() {
                   rel="noopener noreferrer"
                   className="btn btn-whatsapp-cta btn-block"
                   id="voiceConfirmWaBtn"
+                  data-i18n="voice_confirm_wa_btn"
                 >
                   💬 Confirm &amp; Send on WhatsApp
                 </a>
-                <button type="button" className="btn btn-outline btn-block btn-sm" id="voiceReRecordBtn">
+                <button type="button" className="btn btn-outline btn-block btn-sm" id="voiceReRecordBtn" data-i18n="voice_rerecord_btn">
                   🎤 Dobara Bolein
                 </button>
               </div>
@@ -356,18 +360,18 @@ export default function SiteModals() {
         <div className="modal-dialog modal-parents-plan" id="trackOrderModal" role="dialog" aria-modal="true" aria-labelledby="trackOrderTitle" hidden={true}>
           <div className="slip-receipt-head">
             <div>
-              <span className="slip-eyebrow">PURE AQUA BALIDIH • LIVE STATUS</span>
-              <h3 id="trackOrderTitle">🚚 Apna Order Track Karein</h3>
+              <span className="slip-eyebrow" data-i18n="track_eyebrow">PURE AQUA BALIDIH • LIVE STATUS</span>
+              <h3 id="trackOrderTitle" data-i18n="track_title">🚚 Apna Order Track Karein</h3>
             </div>
             <button type="button" className="drawer-close" id="closeTrackOrderBtn" aria-label="Band karein">✕</button>
           </div>
           <div className="modal-body" style={{ padding: "16px 18px 20px" }}>
             <form id="trackOrderForm" className="clean-form" noValidate={true}>
               <div className="form-group">
-                <label htmlFor="trackQueryInput">10-Digit Mobile Number ya Order ID *</label>
-                <input type="text" id="trackQueryInput" placeholder="Jaise: 9876543210 ya PA-101" maxLength={40} required={true} />
+                <label htmlFor="trackQueryInput" data-i18n="track_label">10-Digit Mobile Number ya Order ID *</label>
+                <input type="text" id="trackQueryInput" placeholder="Jaise: 9876543210 ya PA-101" data-i18n-placeholder="ph_track_query" maxLength={40} required={true} />
               </div>
-              <button type="submit" className="btn btn-primary btn-block" id="trackSubmitBtn" style={{ marginTop: "10px" }}>
+              <button type="submit" className="btn btn-primary btn-block" id="trackSubmitBtn" style={{ marginTop: "10px" }} data-i18n="track_submit_btn">
                 🔍 Status Dekhein
               </button>
             </form>

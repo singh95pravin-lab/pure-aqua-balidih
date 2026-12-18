@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { getAdminFirestore } from "../../../lib/firebaseAdmin.js";
+import { formatFirestoreError, getAdminFirestore } from "../../../lib/firebaseAdmin.js";
 
 export const SESSION_COOKIE_NAME = "pure_aqua_admin_session";
 const SESSION_TTL_SEC = 8 * 60 * 60; // 8 hours
@@ -20,7 +20,12 @@ function getSessionSecret() {
 }
 
 function getBoxKey() {
-  const seed = String(process.env.ADMIN_SESSION_SECRET || process.env.FIREBASE_SERVICE_ACCOUNT_JSON || EPHEMERAL_SECRET);
+  const seed = String(
+    process.env.ADMIN_SESSION_SECRET ||
+      process.env.FIREBASE_SERVICE_ACCOUNT_JSON ||
+      process.env.ADMIN_PIN ||
+      EPHEMERAL_SECRET
+  );
   return crypto.createHash("sha256").update(`${seed}|pure_aqua_driver_pin_box`).digest();
 }
 
@@ -50,9 +55,10 @@ export function invalidateSecurityConfigCache() {
   securityConfigCache = { ts: 0, value: null };
 }
 
-export async function getSecurityConfigFromFirestore() {
+export async function getSecurityConfigFromFirestore(options = {}) {
+  const bypassCache = Boolean(options?.bypassCache);
   const now = Date.now();
-  if (securityConfigCache.value && now - securityConfigCache.ts < SECURITY_CACHE_TTL_MS) {
+  if (!bypassCache && securityConfigCache.value && now - securityConfigCache.ts < SECURITY_CACHE_TTL_MS) {
     return securityConfigCache.value;
   }
   const adminInit = getAdminFirestore();
@@ -60,7 +66,7 @@ export async function getSecurityConfigFromFirestore() {
   try {
     const doc = await Promise.race([
       adminInit.db.collection("config").doc("security").get(),
-      new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+      new Promise((resolve) => setTimeout(() => resolve(null), 4500)),
     ]);
     if (!doc) return securityConfigCache.value || null;
     const data = doc.exists ? doc.data() : null;
@@ -74,7 +80,7 @@ export async function getSecurityConfigFromFirestore() {
 export async function saveSecurityConfigToFirestore(patch) {
   const adminInit = getAdminFirestore();
   if (!adminInit.ok) {
-    return { ok: false, error: adminInit.error || "Firebase Admin SDK is not configured." };
+    return { ok: false, error: adminInit.error || "Firestore is not available." };
   }
   try {
     const nextPatch = {
@@ -85,7 +91,7 @@ export async function saveSecurityConfigToFirestore(patch) {
     invalidateSecurityConfigCache();
     return { ok: true, updatedAt: nextPatch.updatedAt };
   } catch (err) {
-    return { ok: false, error: err?.message || "Failed to save security config." };
+    return { ok: false, error: formatFirestoreError(err, "Failed to save security config.") };
   }
 }
 

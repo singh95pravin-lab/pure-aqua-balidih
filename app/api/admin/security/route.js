@@ -9,6 +9,7 @@ import {
   verifyDriverPinAsync,
   verifyOwnerPinAsync,
   verifyOwnerRequest,
+  verifySaltedPin,
 } from "../_auth";
 
 export async function GET(request) {
@@ -17,7 +18,7 @@ export async function GET(request) {
     return Response.json({ ok: false, error: session.error }, { status: session.status });
   }
 
-  const sec = (await getSecurityConfigFromFirestore()) || {};
+  const sec = (await getSecurityConfigFromFirestore({ bypassCache: true })) || {};
   const ownerSource = sec.ownerPinHash && sec.ownerPinSalt ? "firestore" : "env";
   const driverPinPlain = sec.driverPinEncrypted ? decryptDriverPin(sec.driverPinEncrypted) : "";
 
@@ -64,8 +65,11 @@ export async function POST(request) {
       return Response.json({ ok: false, error: "Current Owner PIN galat hai." }, { status: 403 });
     }
 
+    const sec = (await getSecurityConfigFromFirestore({ bypassCache: true })) || {};
     const driverConflict = await verifyDriverPinAsync(newPin);
-    if (driverConflict.enabled && driverConflict.valid) {
+    const driverHashConflict =
+      sec.driverPinHash && sec.driverPinSalt && verifySaltedPin(newPin, sec.driverPinHash, sec.driverPinSalt);
+    if ((driverConflict.enabled && driverConflict.valid) || driverHashConflict) {
       return Response.json(
         { ok: false, error: "Owner PIN aur Driver PIN same nahi ho sakte." },
         { status: 400 }

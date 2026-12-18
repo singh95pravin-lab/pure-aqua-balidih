@@ -25,7 +25,7 @@ import {
   Truck,
   Wallet,
 } from "lucide-react";
-import { DEFAULT_SITE_SETTINGS, loadSiteSettings, SETTINGS_STORAGE_KEY } from "../site-config";
+import { DEFAULT_SITE_SETTINGS, loadSiteSettings, saveSiteSettings, SETTINGS_STORAGE_KEY } from "../site-config";
 import AdminShell from "./components/AdminShell";
 import { AdminSkeletonLoader, PageHeader, SectionCard, StatCard } from "./components/AdminUI";
 import DriverDeliveryView from "./components/DriverDeliveryView";
@@ -213,6 +213,10 @@ export default function AdminPage() {
       }
       if (Array.isArray(snap.skipDeliveries)) {
         setSkipDeliveries(snap.skipDeliveries);
+      }
+      if (snap.siteSettings && typeof snap.siteSettings === "object") {
+        const syncedSettings = saveSiteSettings(snap.siteSettings);
+        setSiteSettings(syncedSettings);
       }
     });
 
@@ -992,11 +996,13 @@ export default function AdminPage() {
       {tab === "siteControl" && (
         <SiteControl
           settings={siteSettings}
-          onChangeSettings={(nextSettings) => {
+          onChangeSettings={async (nextSettings) => {
             setSiteSettings(nextSettings);
-            saveFirebaseAdminField("siteSettingsJson", nextSettings).then((r) => {
-              if (r.ok) setFirebaseStatus("connected");
-            });
+            const r = await saveFirebaseAdminField("siteSettingsJson", nextSettings);
+            if (r.ok) {
+              setFirebaseStatus("connected");
+            }
+            return r;
           }}
           onResetDemoKhata={handleResetDemoKhata}
           onClearAllOrders={handleClearAllOrders}

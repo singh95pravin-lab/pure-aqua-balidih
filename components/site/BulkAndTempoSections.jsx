@@ -5,7 +5,7 @@ export default function BulkAndTempoSections() {
             <div className="container compact-container">
               <div className="card card-water-styled bulk-calc-card reveal-on-scroll">
                 <div className="card-aqua-strip">
-                  <span>🎉 Bulk Order Rate Calculator</span>
+                  <span data-i18n="bulk_calc_title">🎉 Bulk Order Rate Calculator</span>
                   <span className="banner-chip" id="bulkStripBadge">100+ pe 10% OFF</span>
                 </div>
                 <div className="card-inner-pad">
@@ -13,10 +13,10 @@ export default function BulkAndTempoSections() {
       
                 <div className="bulk-calc-controls">
                   <div className="bulk-qty-head">
-                    <label htmlFor="bulkCalcRange">Kitne Jar Chahiye? (20 – 500)</label>
+                    <label htmlFor="bulkCalcRange" data-i18n="bulk_qty_label">Kitne Jar Chahiye? (20 – 500)</label>
                     <div className="bulk-num-wrap">
                       <input type="number" id="bulkCalcInput" min="20" max="500" defaultValue="100" aria-label="Kitne Jar Chahiye" />
-                      <span>Jars</span>
+                      <span data-i18n="bulk_jars_unit">Jars</span>
                     </div>
                   </div>
       
@@ -29,26 +29,26 @@ export default function BulkAndTempoSections() {
                   </div>
       
                   <div className="bulk-date-row">
-                    <label htmlFor="bulkEventDate">Function ki Tareekh (Date):</label>
+                    <label htmlFor="bulkEventDate" data-i18n="bulk_date_label">Function ki Tareekh (Date):</label>
                     <input type="date" id="bulkEventDate" />
                   </div>
       
                   
                   <div className="guest-estimator-wrap">
                     <button type="button" className="guest-toggle-btn" id="toggleGuestEstimatorBtn" aria-expanded="false">
-                      👥 Andaza nahi hai? Mehmanon ki ginti daalein <span className="guest-toggle-arrow">▾</span>
+                      <span data-i18n="guest_toggle_btn">👥 Andaza nahi hai? Mehmanon ki ginti daalein</span> <span className="guest-toggle-arrow">▾</span>
                     </button>
                     <div className="guest-estimator-panel" id="guestEstimatorPanel" hidden={true}>
                       <div className="guest-est-grid">
                         <div className="form-group">
-                          <label htmlFor="guestCountInput">Kitne Mehmaan (Guests) Aayenge?</label>
-                          <input type="number" id="guestCountInput" min="30" max="3000" step="10" defaultValue="200" placeholder="Jaise: 250" />
+                          <label htmlFor="guestCountInput" data-i18n="guest_count_label">Kitne Mehmaan (Guests) Aayenge?</label>
+                          <input type="number" id="guestCountInput" min="30" max="3000" step="10" defaultValue="200" placeholder="Jaise: 250" data-i18n-placeholder="ph_guest_count" />
                         </div>
                         <div className="form-group">
-                          <span className="field-label">Mausam Chunein:</span>
+                          <span className="field-label" data-i18n="guest_season_label">Mausam Chunein:</span>
                           <div className="pill-group compact-pill-group">
-                            <button type="button" className="choice-pill guest-season-pill active" data-season="garmi">☀️ Garmi</button>
-                            <button type="button" className="choice-pill guest-season-pill" data-season="sardi">❄️ Sardi</button>
+                            <button type="button" className="choice-pill guest-season-pill active" data-season="garmi" data-i18n="season_garmi">☀️ Garmi</button>
+                            <button type="button" className="choice-pill guest-season-pill" data-season="sardi" data-i18n="season_sardi">❄️ Sardi</button>
                           </div>
                         </div>
                       </div>
@@ -59,7 +59,7 @@ export default function BulkAndTempoSections() {
       
                 <div className="bulk-price-box">
                   <div className="bulk-price-row">
-                    <span>Total Rate:</span>
+                    <span data-i18n="bulk_total_label">Total Rate:</span>
                     <div className="bulk-price-numbers">
                       <s className="bulk-old-price" id="bulkOriginalPrice">₹2,000</s>
                       <strong className="bulk-final-price" id="bulkFinalPrice">₹1,800</strong>
@@ -73,10 +73,10 @@ export default function BulkAndTempoSections() {
                   </div>
                 </div>
       
-                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="bulkSlipWaBtn">
+                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="bulkSlipWaBtn" data-i18n="bulk_wa_btn">
                   💬 WhatsApp Pe Date &amp; Rate Confirm Karein
                 </a>
-                <p className="bulk-advance-note">⚠️ Shaadi/Party ki pakki booking sirf Advance (UPI/Cash) ke baad hi confirm hogi.</p>
+                <p className="bulk-advance-note" data-i18n="bulk_advance_note">⚠️ Shaadi/Party ki pakki booking sirf Advance (UPI/Cash) ke baad hi confirm hogi.</p>
                 </div>
               </div>
             </div>
@@ -87,35 +87,35 @@ export default function BulkAndTempoSections() {
             <div className="container compact-container">
               <div className="card card-water-styled reveal-on-scroll">
                 <div className="card-aqua-strip">
-                  <span>🏡 Book for Parents (Monthly Plan)</span>
-                  <span className="banner-chip">City se Ghar Booking</span>
+                  <span data-i18n="parents_title">🏡 Book for Parents (Monthly Plan)</span>
+                  <span className="banner-chip" data-i18n="parents_chip">City se Ghar Booking</span>
                 </div>
                 <div className="card-inner-pad">
-                  <p className="muted-text" style={{ marginBottom: "14px" }}>
+                  <p className="muted-text" style={{ marginBottom: "14px" }} data-i18n="parents_sub">
                     Shahar mein rehte hain? Apne mata-pita ke liye ghar/gaon mein regular 20L RO jar book karein — bina tension time par delivery.
                   </p>
 
                   <div className="parents-plan-grid">
                     <article className="parents-pkg-card">
                       <div className="parents-pkg-top">
-                        <span className="parents-pkg-badge">Har 2 Din Mein 1 Jar</span>
+                        <span className="parents-pkg-badge" data-i18n="parents_15_badge">Har 2 Din Mein 1 Jar</span>
                         <strong className="parents-pkg-price" id="parentsPlan15Price">₹300 <span>/ mahina</span></strong>
                       </div>
-                      <h3>15 Jars / Month</h3>
-                      <p>Chhote parivar ya 2–3 logon ke ghar ke liye best monthly water plan.</p>
-                      <button type="button" className="btn btn-outline btn-block btn-sm parents-book-btn" data-parents-plan="15">
+                      <h3 data-i18n="parents_15_title">15 Jars / Month</h3>
+                      <p data-i18n="parents_15_desc">Chhote parivar ya 2–3 logon ke ghar ke liye best monthly water plan.</p>
+                      <button type="button" className="btn btn-outline btn-block btn-sm parents-book-btn" data-parents-plan="15" data-i18n="parents_15_btn">
                         🏡 Book 15 Jars Plan →
                       </button>
                     </article>
 
                     <article className="parents-pkg-card is-popular">
                       <div className="parents-pkg-top">
-                        <span className="parents-pkg-badge is-blue">Rozana 1 Fresh Jar</span>
+                        <span className="parents-pkg-badge is-blue" data-i18n="parents_30_badge">Rozana 1 Fresh Jar</span>
                         <strong className="parents-pkg-price" id="parentsPlan30Price">₹600 <span>/ mahina</span></strong>
                       </div>
-                      <h3>30 Jars / Month</h3>
-                      <p>Daily 20L RO jar supply — aap bahar se UPI advance pay karein, hum roz pahunchayenge.</p>
-                      <button type="button" className="btn btn-primary btn-block btn-sm parents-book-btn" data-parents-plan="30">
+                      <h3 data-i18n="parents_30_title">30 Jars / Month</h3>
+                      <p data-i18n="parents_30_desc">Daily 20L RO jar supply — aap bahar se UPI advance pay karein, hum roz pahunchayenge.</p>
+                      <button type="button" className="btn btn-primary btn-block btn-sm parents-book-btn" data-parents-plan="30" data-i18n="parents_30_btn">
                         💧 Book 30 Jars Plan →
                       </button>
                     </article>
@@ -139,47 +139,70 @@ export default function BulkAndTempoSections() {
           <section className="section water-bg-alt" id="tempo-route">
             <div className="container compact-container">
               <div className="purity-guarantees-strip reveal-on-scroll" aria-label="Pure Aqua Quality Highlights">
-                <span className="purity-chip">💧 100% Pure 20L RO Jar</span>
-                <span className="purity-chip">🛡️ Hygienic Sealed Cap</span>
-                <span className="purity-chip">⚡ Fast 30–45 Min Tempo</span>
+                <span className="purity-chip" data-i18n="quality_chip_1">💧 100% Pure 20L RO Jar</span>
+                <span className="purity-chip" data-i18n="quality_chip_2">🛡️ Hygienic Sealed Cap</span>
+                <span className="purity-chip" data-i18n="quality_chip_3">⚡ Fast 30–45 Min Tempo</span>
               </div>
               <div className="card card-water-styled reveal-on-scroll">
                 <div className="card-aqua-strip">
-                  <span>🚚 Tempo Route &amp; Timing</span>
-                  <span className="banner-chip">Balidih Rozana Service</span>
+                  <span data-i18n="tempo_card_title">🚚 Tempo Route &amp; Timing</span>
+                  <span className="banner-chip" data-i18n="tempo_card_chip">Balidih Rozana Service</span>
                 </div>
                 <div className="card-inner-pad">
-                <p className="muted-text">Balidih mein subah aur shaam delivery ka samay:</p>
+                <p className="muted-text" data-i18n="tempo_card_sub">Balidih mein subah aur shaam delivery ka samay:</p>
       
                 <div className="route-table-wrap">
                   <table className="route-table">
                     <thead>
                       <tr>
-                        <th>Area / Mohalla</th>
-                        <th>Subah</th>
-                        <th>Shaam</th>
+                        <th data-i18n="th_area">Area / Mohalla</th>
+                        <th data-i18n="th_morning">Subah</th>
+                        <th data-i18n="th_evening">Shaam</th>
+                        <th data-i18n="th_route">Route / Status</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody id="tempoRouteTableBody">
                       <tr>
-                        <td><strong>Balidih Basti &amp; Main Road</strong></td>
+                        <td><strong>Balidih Basti</strong></td>
                         <td>6:30 – 8:00 AM</td>
                         <td>4:30 – 6:00 PM</td>
+                        <td>Tempo Route</td>
                       </tr>
                       <tr>
-                        <td><strong>Railway Colony &amp; Station Rd</strong></td>
+                        <td><strong>Main Road</strong></td>
+                        <td>6:30 – 8:00 AM</td>
+                        <td>4:30 – 6:00 PM</td>
+                        <td>Tempo Route</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Railway Colony</strong></td>
                         <td>8:00 – 9:15 AM</td>
                         <td>6:00 – 7:15 PM</td>
+                        <td>Tempo Route</td>
                       </tr>
                       <tr>
-                        <td><strong>Kurmidih, Gorabali &amp; Kundori</strong></td>
+                        <td><strong>Station Road</strong></td>
+                        <td>8:00 – 9:15 AM</td>
+                        <td>6:00 – 7:15 PM</td>
+                        <td>Tempo Route</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Kurmidih / Gorabali</strong></td>
                         <td>7:30 – 9:30 AM</td>
                         <td>5:30 – 7:45 PM</td>
+                        <td>Tempo Route</td>
                       </tr>
                       <tr>
-                        <td><strong>BIADA Area &amp; Dukaan</strong></td>
+                        <td><strong>BIADA Industrial Area</strong></td>
                         <td>9:15 – 10:30 AM</td>
                         <td>7:15 – 8:30 PM</td>
+                        <td>Tempo Route</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Kundori / Sector Border</strong></td>
+                        <td>7:30 – 9:30 AM</td>
+                        <td>5:30 – 7:45 PM</td>
+                        <td>Tempo Route</td>
                       </tr>
                     </tbody>
                   </table>

@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   IndianRupee,
+  Loader2,
   RotateCcw,
   Save,
   ShieldAlert,
@@ -16,7 +17,9 @@ import {
 } from "lucide-react";
 import {
   DEFAULT_SITE_SETTINGS,
+  extractAreaNames,
   getDiscountedJarPrice,
+  normalizeDeliveryAreaRoutes,
   saveSiteSettings,
 } from "../site-config";
 import { PageHeader, SectionCard } from "./components/AdminUI";
@@ -44,15 +47,14 @@ const OFFER_PRESETS = [
   },
 ];
 
+const ROUTE_STATUS_OPTIONS = ["Tempo Route", "Morning Only", "Evening Only", "Paused"];
+
 export default function SiteControl({ settings, onChangeSettings, onResetDemoKhata, onClearAllOrders }) {
   const [draft, setDraft] = useState(() => {
-    const existingRoutes = Array.isArray(settings.deliveryAreaRoutes) && settings.deliveryAreaRoutes.length > 0
-      ? settings.deliveryAreaRoutes
-      : (settings.deliveryAreas || DEFAULT_SITE_SETTINGS.deliveryAreas).map((area) => ({
-          area,
-          timing: "7:00 AM – 11:00 AM",
-          vehicle: "Tempo Route",
-        }));
+    const existingRoutes = normalizeDeliveryAreaRoutes(
+      settings.deliveryAreaRoutes,
+      settings.deliveryAreas
+    );
     return {
       ...settings,
       areaRoutes: existingRoutes,
@@ -60,11 +62,15 @@ export default function SiteControl({ settings, onChangeSettings, onResetDemoKha
     };
   });
   const [newAreaRow, setNewAreaRow] = useState({
-    area: "",
-    timing: "7:00 AM – 11:00 AM",
-    vehicle: "Tempo Route",
+    name: "",
+    morningTime: "6:30 – 8:00 AM",
+    eveningTime: "4:30 – 6:00 PM",
+    routeName: "Tempo Route",
   });
   const [saveFeedback, setSaveFeedback] = useState("");
+  const [areasFeedback, setAreasFeedback] = useState({ ok: true, msg: "" });
+  const [savingAll, setSavingAll] = useState(false);
+  const [savingAreas, setSavingAreas] = useState(false);
   const [gatewayStatus, setGatewayStatus] = useState(null);
 
   // Danger Zone protection state
@@ -95,28 +101,57 @@ export default function SiteControl({ settings, onChangeSettings, onResetDemoKha
     }));
   }
 
+  useEffect(() => {
+    if (!settings?.adminUpdatedAt) return;
+    const syncedRoutes = normalizeDeliveryAreaRoutes(
+      settings.deliveryAreaRoutes,
+      settings.deliveryAreas
+    );
+    setDraft((prev) => ({
+      ...prev,
+      ...settings,
+      areaRoutes: syncedRoutes,
+    }));
+  }, [settings?.adminUpdatedAt]);
+
   function updateAreaRoute(idx, field, value) {
     setDraft((prev) => ({
       ...prev,
-      areaRoutes: (prev.areaRoutes || []).map((row, i) => (i === idx ? { ...row, [field]: value } : row)),
+      areaRoutes: (prev.areaRoutes || []).map((row, i) => {
+        if (i !== idx) return row;
+        const nextRow = { ...row, [field]: value };
+        if (field === "routeName") {
+          nextRow.active = String(value).toLowerCase() !== "paused";
+        }
+        return nextRow;
+      }),
     }));
   }
 
   function addAreaRoutePlusOne() {
-    const areaName = newAreaRow.area.trim();
+    const areaName = newAreaRow.name.trim();
     if (!areaName) return;
+    const routeName = newAreaRow.routeName.trim() || "Tempo Route";
     setDraft((prev) => ({
       ...prev,
       areaRoutes: [
         ...(prev.areaRoutes || []),
         {
-          area: areaName,
-          timing: newAreaRow.timing.trim() || "7:00 AM – 11:00 AM",
-          vehicle: newAreaRow.vehicle.trim() || "Tempo Route",
+          id: `area-${Date.now()}`,
+          name: areaName,
+          morningTime: newAreaRow.morningTime.trim() || "6:30 – 8:00 AM",
+          eveningTime: newAreaRow.eveningTime.trim() || "4:30 – 6:00 PM",
+          routeName,
+          active: routeName.toLowerCase() !== "paused",
         },
       ],
     }));
-    setNewAreaRow({ area: "", timing: "7:00 AM – 11:00 AM", vehicle: "Tempo Route" });
+    setNewAreaRow({
+      name: "",
+      morningTime: "6:30 – 8:00 AM",
+      eveningTime: "4:30 – 6:00 PM",
+      routeName: "Tempo Route",
+    });
   }
 
   function removeAreaRoute(idx) {
@@ -126,31 +161,65 @@ export default function SiteControl({ settings, onChangeSettings, onResetDemoKha
     }));
   }
 
-  function handleSaveAll(e) {
+  function buildNormalizedSettingsFromDraft() {
+    const cleanRoutes = normalizeDeliveryAreaRoutes(draft.areaRoutes, draft.deliveryAreas);
+    const areas = extractAreaNames(cleanRoutes);
+    return {
+      cleanRoutes,
+      saved: saveSiteSettings({
+        ...draft,
+        deliveryAreaRoutes: cleanRoutes,
+        deliveryAreas: areas.length > 0 ? areas : DEFAULT_SITE_SETTINGS.deliveryAreas,
+      }),
+    };
+  }
+
+  async function handleSaveAreasOnly() {
+    if (savingAreas) return;
+    setSavingAreas(true);
+    setAreasFeedback({ ok: true, msg: "" });
+    try {
+      const { cleanRoutes, saved } = buildNormalizedSettingsFromDraft();
+      const res = await Promise.resolve(onChangeSettings(saved));
+      setDraft((prev) => ({
+        ...prev,
+        ...saved,
+        areaRoutes: cleanRoutes,
+      }));
+      if (res && res.ok === false) {
+        setAreasFeedback({ ok: false, msg: res.error || "Firebase mein save nahi ho paya." });
+      } else {
+        setAreasFeedback({ ok: true, msg: "✅ Areas & Timings Firebase mein save ho gaye!" });
+        window.setTimeout(() => setAreasFeedback({ ok: true, msg: "" }), 4500);
+      }
+    } catch {
+      setAreasFeedback({ ok: false, msg: "Network error — Areas save nahi ho paye." });
+    } finally {
+      setSavingAreas(false);
+    }
+  }
+
+  async function handleSaveAll(e) {
     e.preventDefault();
-    const cleanRoutes = (draft.areaRoutes || [])
-      .map((r) => ({
-        area: String(r.area || "").trim(),
-        timing: String(r.timing || "").trim() || "7:00 AM – 11:00 AM",
-        vehicle: String(r.vehicle || "").trim() || "Tempo Route",
-      }))
-      .filter((r) => Boolean(r.area));
-
-    const areas = cleanRoutes.map((r) => r.area);
-
-    const saved = saveSiteSettings({
-      ...draft,
-      deliveryAreaRoutes: cleanRoutes,
-      deliveryAreas: areas.length > 0 ? areas : DEFAULT_SITE_SETTINGS.deliveryAreas,
-    });
-    onChangeSettings(saved);
-    setDraft((prev) => ({
-      ...prev,
-      ...saved,
-      areaRoutes: cleanRoutes.length > 0 ? cleanRoutes : prev.areaRoutes,
-    }));
-    setSaveFeedback("✅ Poori website ki settings, delivery areas & timings live update ho gayi!");
-    window.setTimeout(() => setSaveFeedback(""), 4500);
+    if (savingAll) return;
+    setSavingAll(true);
+    try {
+      const { cleanRoutes, saved } = buildNormalizedSettingsFromDraft();
+      const res = await Promise.resolve(onChangeSettings(saved));
+      setDraft((prev) => ({
+        ...prev,
+        ...saved,
+        areaRoutes: cleanRoutes,
+      }));
+      if (res && res.ok === false) {
+        setSaveFeedback(`⚠️ Local mein save hua, lekin Firebase error: ${res.error}`);
+      } else {
+        setSaveFeedback("✅ Poori website ki settings, delivery areas & timings live update ho gayi!");
+      }
+      window.setTimeout(() => setSaveFeedback(""), 4500);
+    } finally {
+      setSavingAll(false);
+    }
   }
 
   async function handleUnlockDangerZone() {
@@ -186,11 +255,7 @@ export default function SiteControl({ settings, onChangeSettings, onResetDemoKha
     onChangeSettings(saved);
     setDraft({
       ...saved,
-      areaRoutes: saved.deliveryAreas.map((area) => ({
-        area,
-        timing: "7:00 AM – 11:00 AM",
-        vehicle: "Tempo Route",
-      })),
+      areaRoutes: normalizeDeliveryAreaRoutes(saved.deliveryAreaRoutes, saved.deliveryAreas),
     });
     setSaveFeedback("🔄 Default settings wapas lagayi gayi!");
     window.setTimeout(() => setSaveFeedback(""), 3500);
@@ -224,13 +289,10 @@ export default function SiteControl({ settings, onChangeSettings, onResetDemoKha
         const parsed = JSON.parse(String(reader.result || "{}"));
         const saved = saveSiteSettings(parsed);
         onChangeSettings(saved);
-        const restoredRoutes = Array.isArray(saved.deliveryAreaRoutes) && saved.deliveryAreaRoutes.length > 0
-          ? saved.deliveryAreaRoutes
-          : saved.deliveryAreas.map((area) => ({
-              area,
-              timing: "7:00 AM – 11:00 AM",
-              vehicle: "Tempo Route",
-            }));
+        const restoredRoutes = normalizeDeliveryAreaRoutes(
+          saved.deliveryAreaRoutes,
+          saved.deliveryAreas
+        );
         setDraft({ ...saved, areaRoutes: restoredRoutes });
         setSaveFeedback("✅ Backup file se settings restore ho gayi!");
       } catch {
@@ -504,83 +566,124 @@ export default function SiteControl({ settings, onChangeSettings, onResetDemoKha
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <label className="block text-xs font-bold text-slate-800">
-                Delivery Areas, Timing &amp; Gaadi Route ({(draft.areaRoutes || []).length} Areas)
+                Delivery Areas, Timing &amp; Tempo Route ({(draft.areaRoutes || []).length} Areas)
               </label>
               <p className="text-[11px] text-slate-500">
-                Side scroll list mein kisi bhi area ka naam, timing aur gaadi status badlein ya +1 se naya jodein.
+                Har area ka naam, Subah Timing, Shaam Timing aur Route status edit karein ya naya area add karein.
               </p>
             </div>
           </div>
 
-          {/* +1 Add New Area / Timing / Gaadi */}
-          <div className="grid gap-2 rounded-xl border border-sky-200 bg-sky-50/60 p-3 sm:grid-cols-[1.2fr_1fr_1fr_auto]">
+          {/* Add New Area Row at Top */}
+          <div className="grid gap-2 rounded-xl border border-sky-200 bg-sky-50/60 p-3 sm:grid-cols-[1.3fr_1fr_1fr_0.95fr_auto]">
             <input
               type="text"
-              value={newAreaRow.area}
-              onChange={(e) => setNewAreaRow((p) => ({ ...p, area: e.target.value }))}
-              placeholder="Naya Area / Address likhein..."
+              value={newAreaRow.name}
+              onChange={(e) => setNewAreaRow((p) => ({ ...p, name: e.target.value }))}
+              placeholder="Naya Area / Mohalla..."
               className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-sky-500"
             />
             <input
               type="text"
-              value={newAreaRow.timing}
-              onChange={(e) => setNewAreaRow((p) => ({ ...p, timing: e.target.value }))}
-              placeholder="Timing (e.g. 8–10 AM)"
+              value={newAreaRow.morningTime}
+              onChange={(e) => setNewAreaRow((p) => ({ ...p, morningTime: e.target.value }))}
+              placeholder="Subah (e.g. 6:30 – 8:00 AM)"
               className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-sky-500"
             />
             <input
               type="text"
-              value={newAreaRow.vehicle}
-              onChange={(e) => setNewAreaRow((p) => ({ ...p, vehicle: e.target.value }))}
-              placeholder="Gaadi / Plant Status"
+              value={newAreaRow.eveningTime}
+              onChange={(e) => setNewAreaRow((p) => ({ ...p, eveningTime: e.target.value }))}
+              placeholder="Shaam (e.g. 4:30 – 6:00 PM)"
               className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-sky-500"
             />
+            <select
+              value={newAreaRow.routeName}
+              onChange={(e) => setNewAreaRow((p) => ({ ...p, routeName: e.target.value }))}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-sky-900 outline-none focus:border-sky-500"
+            >
+              {ROUTE_STATUS_OPTIONS.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={addAreaRoutePlusOne}
               className="rounded-lg bg-sky-950 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-sky-900"
             >
-              +1 Add
+              + Add Area
             </button>
           </div>
 
+          {/* Column Labels (Desktop) */}
+          <div className="hidden gap-2 px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 sm:grid sm:grid-cols-[1.3fr_1fr_1fr_0.95fr_auto]">
+            <span>Area / Mohalla Name</span>
+            <span>Subah Timing</span>
+            <span>Shaam Timing</span>
+            <span>Route / Status</span>
+            <span className="w-8 text-center">Del</span>
+          </div>
+
           {/* Scrollable List of Delivery Areas */}
-          <div className="max-h-60 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
-            {(draft.areaRoutes || []).map((row, idx) => (
-              <div
-                key={`${idx}-${row.area}`}
-                className="grid items-center gap-2 rounded-lg border border-slate-200/80 bg-white p-2 sm:grid-cols-[1.2fr_1fr_1fr_auto]"
-              >
-                <input
-                  type="text"
-                  value={row.area}
-                  onChange={(e) => updateAreaRoute(idx, "area", e.target.value)}
-                  className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-sky-500"
-                />
-                <input
-                  type="text"
-                  value={row.timing}
-                  onChange={(e) => updateAreaRoute(idx, "timing", e.target.value)}
-                  placeholder="Timing"
-                  className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-sky-500"
-                />
-                <input
-                  type="text"
-                  value={row.vehicle}
-                  onChange={(e) => updateAreaRoute(idx, "vehicle", e.target.value)}
-                  placeholder="Gaadi / Route"
-                  className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs text-sky-800 outline-none focus:border-sky-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => removeAreaRoute(idx)}
-                  title="Remove area"
-                  className="rounded-md border border-rose-200 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50"
+          <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+            {(draft.areaRoutes || []).map((row, idx) => {
+              const routeOpts = ROUTE_STATUS_OPTIONS.includes(row.routeName)
+                ? ROUTE_STATUS_OPTIONS
+                : [row.routeName, ...ROUTE_STATUS_OPTIONS].filter(Boolean);
+              return (
+                <div
+                  key={row.id || `area-row-${idx}`}
+                  className="grid items-center gap-2 rounded-lg border border-slate-200/80 bg-white p-2 sm:grid-cols-[1.3fr_1fr_1fr_0.95fr_auto]"
                 >
-                  ✕
-                </button>
-              </div>
-            ))}
+                  <input
+                    type="text"
+                    value={row.name || ""}
+                    onChange={(e) => updateAreaRoute(idx, "name", e.target.value)}
+                    placeholder="Area / Mohalla Name"
+                    className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none focus:border-sky-500"
+                  />
+                  <input
+                    type="text"
+                    value={row.morningTime || ""}
+                    onChange={(e) => updateAreaRoute(idx, "morningTime", e.target.value)}
+                    placeholder="Subah Timing"
+                    className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-sky-500"
+                  />
+                  <input
+                    type="text"
+                    value={row.eveningTime || ""}
+                    onChange={(e) => updateAreaRoute(idx, "eveningTime", e.target.value)}
+                    placeholder="Shaam Timing"
+                    className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-sky-500"
+                  />
+                  <select
+                    value={row.routeName || "Tempo Route"}
+                    onChange={(e) => updateAreaRoute(idx, "routeName", e.target.value)}
+                    className={`rounded-md border border-slate-200 px-2 py-1.5 text-xs font-bold outline-none focus:border-sky-500 ${
+                      String(row.routeName || "").toLowerCase() === "paused"
+                        ? "bg-amber-50 text-amber-800"
+                        : "bg-white text-sky-800"
+                    }`}
+                  >
+                    {routeOpts.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => removeAreaRoute(idx)}
+                    title="Remove area"
+                    className="rounded-md border border-rose-200 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                  >
+                    ✕
+                  </button>
+                </div>
+              );
+            })}
           </div>
 
           <div>
@@ -594,6 +697,34 @@ export default function SiteControl({ settings, onChangeSettings, onResetDemoKha
               placeholder="Jaise: Plant se Balidih Basti & Railway Colony route par ja rahi hai"
               className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-sky-500"
             />
+          </div>
+
+          {areasFeedback.msg && (
+            <div
+              role="status"
+              className={`rounded-xl border px-3.5 py-2.5 text-xs font-bold ${
+                areasFeedback.ok
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-rose-200 bg-rose-50 text-rose-700"
+              }`}
+            >
+              {areasFeedback.msg}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p className="text-[11px] font-medium text-slate-500">
+              Save karte hi customer booking dropdown aur Tempo Route table turant update ho jayega.
+            </p>
+            <button
+              type="button"
+              disabled={savingAreas}
+              onClick={handleSaveAreasOnly}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60 sm:text-sm"
+            >
+              {savingAreas ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+              {savingAreas ? "Saving..." : "💾 Save Areas & Tempo Route"}
+            </button>
           </div>
         </div>
       </SectionCard>

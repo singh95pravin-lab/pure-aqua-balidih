@@ -65,7 +65,7 @@ export default function Header() {
             </nav>
       
             <div className="header-actions">
-              <button type="button" className="btn btn-outline btn-sm lang-toggle-btn" id="openTrackModalBtn" aria-label="Apna Order Track Karein" title="Order Track Karein">
+              <button type="button" className="btn btn-outline btn-sm lang-toggle-btn" id="openTrackModalBtn" aria-label="Apna Order Track Karein" title="Order Track Karein" data-i18n="hdr_track_btn">
                 🚚 Track
               </button>
               <button type="button" className="btn btn-outline btn-sm lang-toggle-btn" id="langToggleBtn" aria-label="Switch language between Hindi and Hinglish" title="हिंदी / English">
@@ -81,11 +81,11 @@ export default function Header() {
       
           
           <div className="mobile-nav" id="mobileNav" hidden={true}>
-            <a href="#rates">Rates (₹10 / ₹20 / Bulk)</a>
-            <a href="#order">Ghar Delivery Order</a>
-            <a href="#bulk-calculator">Bulk Order Calculator (10% OFF)</a>
-            <a href="#tempo-route">Balidih Tempo Timing</a>
-            <a href="#footer-contact">Plant Pata &amp; Phone</a>
+            <a href="#rates" data-i18n="mob_rates">Rates (₹10 / ₹20 / Bulk)</a>
+            <a href="#order" data-i18n="mob_order">Ghar Delivery Order</a>
+            <a href="#bulk-calculator" data-i18n="mob_bulk">Bulk Order Calculator (10% OFF)</a>
+            <a href="#tempo-route" data-i18n="mob_tempo">Balidih Tempo Timing</a>
+            <a href="#footer-contact" data-i18n="mob_contact">Plant Pata &amp; Phone</a>
           </div>
         </header>
     </>

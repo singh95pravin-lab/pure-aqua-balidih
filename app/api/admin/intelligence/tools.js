@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { getAdminFirestore } from "../../../../lib/firebaseAdmin.js";
+import { formatFirestoreError, getAdminFirestore } from "../../../../lib/firebaseAdmin.js";
 
 // Short-TTL in-memory snapshot cache (invalidated immediately on any write)
 const SNAPSHOT_CACHE_TTL_MS = 15_000;
@@ -264,7 +264,7 @@ export async function fetchAuthorizedFirebaseSnapshot(options = {}) {
     snapshotCache = { ts: now, value: liveVal };
     return { ...liveVal, cacheHit: false };
   } catch (err) {
-    return { ok: false, error: err?.message || "Firestore Admin SDK error" };
+    return { ok: false, error: formatFirestoreError(err, "Firestore error") };
   }
 }
 
@@ -276,7 +276,7 @@ export async function saveVerifiedExpenseToFirebase(expensesList) {
     invalidateFirebaseSnapshotCache();
     return { ok: true, updatedAt: new Date().toISOString() };
   } catch (err) {
-    return { ok: false, error: err?.message || "Failed to save expenses" };
+    return { ok: false, error: formatFirestoreError(err, "Failed to save expenses") };
   }
 }
 
@@ -289,7 +289,7 @@ export async function saveParentPlanToFirebase(planRecord) {
     invalidateFirebaseSnapshotCache();
     return { ok: true, id: docId };
   } catch (err) {
-    return { ok: false, error: err?.message || "Failed to save parent plan" };
+    return { ok: false, error: formatFirestoreError(err, "Failed to save parent plan") };
   }
 }
 
@@ -320,7 +320,7 @@ export async function saveAdminFieldToFirebase(fieldName, value) {
     invalidateFirebaseSnapshotCache();
     return { ok: true, updatedAt: nowIso };
   } catch (err) {
-    return { ok: false, error: err?.message || "Firestore write failed" };
+    return { ok: false, error: formatFirestoreError(err, "Firestore write failed") };
   }
 }
 

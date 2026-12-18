@@ -51,7 +51,7 @@ export default function AdminShell({
 
   const statusPill =
     firebaseStatus === "connected"
-      ? { dot: "bg-emerald-500", text: "Firebase Connected", cls: "border-emerald-200 bg-emerald-50 text-emerald-800" }
+      ? { dot: "bg-emerald-500", text: "Firebase Synced", cls: "border-emerald-200 bg-emerald-50 text-emerald-800" }
       : firebaseStatus === "connecting"
       ? { dot: "bg-sky-500 animate-pulse", text: "Connecting...", cls: "border-sky-200 bg-sky-50 text-sky-800" }
       : { dot: "bg-amber-500", text: "Local Cache", cls: "border-amber-200 bg-amber-50 text-amber-800" };

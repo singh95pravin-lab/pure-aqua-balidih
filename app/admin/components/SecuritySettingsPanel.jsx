@@ -53,7 +53,7 @@ export default function SecuritySettingsPanel() {
       if (res.ok && data?.ok) {
         setOwnerSource("firestore");
         setOwnerForm({ currentPin: "", newPin: "", confirmPin: "" });
-        setFeedback({ ok: true, msg: "✅ Owner PIN Firestore mein save ho gaya! Agli login par naya PIN chalega." });
+        setFeedback({ ok: true, msg: "✅ Owner PIN successfully update ho gaya!" });
       } else {
         setFeedback({ ok: false, msg: data?.error || "Owner PIN change nahi ho paya." });
       }

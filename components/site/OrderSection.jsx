@@ -11,19 +11,19 @@ export default function OrderSection() {
       
               <div className="card order-card order-card-featured reveal-on-scroll">
                 <div className="order-card-banner">
-                  <span>💧 20L Fresh RO Jar Booking</span>
-                  <span className="banner-chip">⚡ Fast Balidih Delivery</span>
+                  <span data-i18n="order_card_title">💧 20L Fresh RO Jar Booking</span>
+                  <span className="banner-chip" data-i18n="order_card_chip">⚡ Fast Balidih Delivery</span>
                 </div>
                 <div className="order-card-body">
                 
                 <div className="repeat-order-banner" id="qrQuickOrderBanner" hidden={true} style={{ background: "linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 100%)", borderColor: "#7dd3fc" }}>
                   <div className="repeat-banner-text" id="qrQuickBannerText">💧 Welcome back!</div>
-                  <button type="button" className="btn-repeat-order" id="qrQuickOrderBtn" style={{ background: "#0284c7" }}>💧 1 Jar Abhi Mangwayein</button>
+                  <button type="button" className="btn-repeat-order" id="qrQuickOrderBtn" style={{ background: "#0284c7" }} data-i18n="qr_quick_btn">💧 1 Jar Abhi Mangwayein</button>
                 </div>
 
                 <div className="repeat-order-banner" id="repeatOrderBanner" hidden={true}>
                   <div className="repeat-banner-text" id="repeatBannerText"></div>
-                  <button type="button" className="btn-repeat-order" id="repeatOrderBtn">1 Click mein Repeat Karein →</button>
+                  <button type="button" className="btn-repeat-order" id="repeatOrderBtn" data-i18n="repeat_order_btn">1 Click mein Repeat Karein →</button>
                 </div>
       
                 
@@ -45,7 +45,7 @@ export default function OrderSection() {
                 </div>
 
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "14px" }}>
-                  <button type="button" className="choice-pill" id="bookingTrackOrderBtn" style={{ fontSize: "0.8rem", padding: "6px 12px" }}>
+                  <button type="button" className="choice-pill" id="bookingTrackOrderBtn" style={{ fontSize: "0.8rem", padding: "6px 12px" }} data-i18n="booking_track_btn">
                     🚚 Apna Order Track Karein
                   </button>
                 </div>
@@ -60,7 +60,7 @@ export default function OrderSection() {
                   
                   <div className="form-row" id="bulkEventFields" hidden={true}>
                     <div className="form-group">
-                      <label htmlFor="eventType">Kya Function / Event Hai? *</label>
+                      <label htmlFor="eventType" data-i18n="lbl_event_type">Kya Function / Event Hai? *</label>
                       <select id="eventType">
                         <option value="Party / Family Function">Party / Family Function</option>
                         <option value="Puja / Bhandara / Samagam">Puja / Bhandara / Samagam</option>
@@ -69,7 +69,7 @@ export default function OrderSection() {
                       </select>
                     </div>
                     <div className="form-group">
-                      <label htmlFor="eventDate">Function ki Tareekh *</label>
+                      <label htmlFor="eventDate" data-i18n="lbl_event_date">Function ki Tareekh *</label>
                       <input type="date" id="eventDate" />
                     </div>
                   </div>
@@ -179,12 +179,12 @@ export default function OrderSection() {
       
                   
                   <div className="location-smart-box">
-                    <span className="field-label">Delivery Location Kaise Bhejna Hai?</span>
+                    <span className="field-label" data-i18n="lbl_loc_mode">Delivery Location Kaise Bhejna Hai?</span>
                     <div className="loc-tabs" role="tablist" aria-label="Location Mode">
-                      <button type="button" className="loc-tab" id="locTabGps" data-loc-mode="gps" role="tab" aria-selected="false">
+                      <button type="button" className="loc-tab" id="locTabGps" data-loc-mode="gps" role="tab" aria-selected="false" data-i18n="loc_tab_gps">
                         📍 Abhi Yahin (Current GPS)
                       </button>
-                      <button type="button" className="loc-tab active" id="locTabHome" data-loc-mode="home" role="tab" aria-selected="true">
+                      <button type="button" className="loc-tab active" id="locTabHome" data-loc-mode="home" role="tab" aria-selected="true" data-i18n="loc_tab_home">
                         🏠 Ghar / Kisi Aur Ke Liye
                       </button>
                     </div>
@@ -192,11 +192,11 @@ export default function OrderSection() {
                     
                     <div className="loc-panel" id="locGpsPanel" hidden={true}>
                       <div className="gps-row">
-                        <button type="button" className="btn btn-outline btn-sm" id="retryGpsBtn">📍 Live GPS Dobara Pakdein</button>
-                        <span className="gps-status" id="gpsStatusText">GPS location check ho raha hai...</span>
+                        <button type="button" className="btn btn-outline btn-sm" id="retryGpsBtn" data-i18n="retry_gps_btn">📍 Live GPS Dobara Pakdein</button>
+                        <span className="gps-status" id="gpsStatusText" data-i18n="gps_checking">GPS location check ho raha hai...</span>
                       </div>
                       <div className="gps-feedback" id="gpsSuccessBox" hidden={true}>
-                        ✅ Live Google Maps Pin Ready: <a href="#" target="_blank" rel="noopener noreferrer" id="gpsMapPreviewLink">Map Dekhein →</a>
+                        <span data-i18n="gps_pin_ready">✅ Live Google Maps Pin Ready:</span> <a href="#" target="_blank" rel="noopener noreferrer" id="gpsMapPreviewLink" data-i18n="gps_map_link">Map Dekhein →</a>
                       </div>
                     </div>
       
@@ -204,12 +204,12 @@ export default function OrderSection() {
                     <div className="loc-panel" id="locHomePanel">
                       <div className="form-row">
                         <div className="form-group">
-                          <label htmlFor="homeLandmarkInput">Ghar ka Pata / Landmark *</label>
-                          <input type="text" id="homeLandmarkInput" placeholder="Jaise: Durga Mandir ke paas, H.No 14" />
+                          <label htmlFor="homeLandmarkInput" data-i18n="lbl_landmark">Ghar ka Pata / Landmark *</label>
+                          <input type="text" id="homeLandmarkInput" placeholder="Jaise: Durga Mandir ke paas, H.No 14" data-i18n-placeholder="ph_landmark" />
                         </div>
                         <div className="form-group">
-                          <label htmlFor="homeAltPhoneInput">Ghar pe maujood vyakti ka phone (Optional)</label>
-                          <input type="tel" id="homeAltPhoneInput" placeholder="10-digit alt number (optional)" maxLength="14" />
+                          <label htmlFor="homeAltPhoneInput" data-i18n="lbl_alt_phone">Ghar pe maujood vyakti ka phone (Optional)</label>
+                          <input type="tel" id="homeAltPhoneInput" placeholder="10-digit alt number (optional)" data-i18n-placeholder="ph_alt_phone" maxLength="14" />
                         </div>
                       </div>
                     </div>
@@ -217,21 +217,21 @@ export default function OrderSection() {
       
                   
                   <div className="instruction-block">
-                    <span className="field-label">Payment / Chhutta Mode:</span>
+                    <span className="field-label" data-i18n="lbl_payment_mode">Payment / Chhutta Mode:</span>
                     <div className="pill-group payment-mode-group" role="group" aria-label="Payment ya Chhutta">
-                      <button type="button" className="choice-pill payment-mode-pill" data-payment="📱 UPI">📱 UPI</button>
-                      <button type="button" className="choice-pill payment-mode-pill active" data-payment="💵 Exact Cash">💵 Exact Cash / Delivery pe UPI</button>
-                      <button type="button" className="choice-pill payment-mode-pill" data-payment="💸 ₹500 Note (Chhutta)">💸 ₹500 Note (Chhutta)</button>
+                      <button type="button" className="choice-pill payment-mode-pill" data-payment="📱 UPI" data-i18n="pay_pill_upi">📱 UPI</button>
+                      <button type="button" className="choice-pill payment-mode-pill active" data-payment="💵 Exact Cash" data-i18n="pay_pill_cash">💵 Exact Cash / Delivery pe UPI</button>
+                      <button type="button" className="choice-pill payment-mode-pill" data-payment="💸 ₹500 Note (Chhutta)" data-i18n="pay_pill_500">💸 ₹500 Note (Chhutta)</button>
                     </div>
                   </div>
       
                   
                   <div className="instruction-block">
-                    <span className="field-label">Delivery ka Tareeka (Chunein):</span>
+                    <span className="field-label" data-i18n="lbl_delivery_instr">Delivery ka Tareeka (Chunein):</span>
                     <div className="pill-group" role="group" aria-label="Delivery Instructions">
-                      <button type="button" className="choice-pill instruction-pill active" data-instruction="📞 Aake Call Karna">📞 Aake Call Karna</button>
-                      <button type="button" className="choice-pill instruction-pill" data-instruction="🚪 Gate Pe Rakh Dena">🚪 Gate Pe Rakh Dena</button>
-                      <button type="button" className="choice-pill instruction-pill" data-instruction="🏪 Dukan Pe Dena">🏪 Dukan Pe Dena</button>
+                      <button type="button" className="choice-pill instruction-pill active" data-instruction="📞 Aake Call Karna" data-i18n="instr_call">📞 Aake Call Karna</button>
+                      <button type="button" className="choice-pill instruction-pill" data-instruction="🚪 Gate Pe Rakh Dena" data-i18n="instr_gate">🚪 Gate Pe Rakh Dena</button>
+                      <button type="button" className="choice-pill instruction-pill" data-instruction="🏪 Dukan Pe Dena" data-i18n="instr_shop">🏪 Dukan Pe Dena</button>
                     </div>
                   </div>
       
@@ -239,12 +239,12 @@ export default function OrderSection() {
                   <div className="upi-advance-box" id="upiAdvanceBox" hidden={true}>
                     <img src="assets/phonepe-qr.jpg" alt="PhonePe Scan and Pay QR - Jeeshan Ali" loading="lazy" />
                     <div className="upi-advance-info">
-                      <strong>PhonePe / GPay / Paytm Advance (Bulk Order ke liye)</strong>
+                      <strong data-i18n="upi_adv_title">PhonePe / GPay / Paytm Advance (Bulk Order ke liye)</strong>
                       <p id="upiBoxOwnerLine">Owner: <strong>Jeeshan Ali</strong> • No: <strong>+91 9798093596</strong></p>
                       <div className="upi-actions-inline">
                         <code id="upiBoxCode">Q607690620@ybl</code>
-                        <button type="button" className="btn-mini-copy" id="copyOrderUpiBtn">Copy UPI</button>
-                        <a href="upi://pay?pa=Q607690620@ybl&pn=Jeeshan%20Ali%20Pure%20Aqua&cu=INR" id="upiBoxPayLink" className="btn-mini-upi">Pay App Kholein</a>
+                        <button type="button" className="btn-mini-copy" id="copyOrderUpiBtn" data-i18n="copy_upi_btn">Copy UPI</button>
+                        <a href="upi://pay?pa=Q607690620@ybl&pn=Jeeshan%20Ali%20Pure%20Aqua&cu=INR" id="upiBoxPayLink" className="btn-mini-upi" data-i18n="open_pay_app_btn">Pay App Kholein</a>
                       </div>
                     </div>
                   </div>
@@ -254,15 +254,15 @@ export default function OrderSection() {
                   </button>
       
                   <div className="form-trust-lines">
-                    <p>ℹ️ Naye customer ka order 10-second verification call ke baad hi dispatch hoga.</p>
-                    <p>🛡️ 100% Saaf &amp; Hygienic Jar • Har Baar Naya Fresh Cap</p>
+                    <p data-i18n="trust_line_1">ℹ️ Naye customer ka order 10-second verification call ke baad hi dispatch hoga.</p>
+                    <p data-i18n="trust_line_2">🛡️ 100% Saaf &amp; Hygienic Jar • Har Baar Naya Fresh Cap</p>
                   </div>
       
                   <div className="form-feedback" id="orderFeedback" role="status" aria-live="polite" hidden={true}></div>
       
                   <div className="wa-confirm-box" id="orderWhatsappBox" hidden={true}>
-                    <p>Agar WhatsApp apne aap nahi khula, toh yahan tap karke turant bhejein:</p>
-                    <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp btn-block" id="orderWhatsappLink">
+                    <p data-i18n="wa_fallback_msg">Agar WhatsApp apne aap nahi khula, toh yahan tap karke turant bhejein:</p>
+                    <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp btn-block" id="orderWhatsappLink" data-i18n="wa_fallback_btn">
                       💬 WhatsApp par Jeeshan Ali ko Bhejein
                     </a>
                   </div>

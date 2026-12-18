@@ -44,7 +44,7 @@ export default function Footer() {
                         <li id="footerServicePlant"><strong>₹10 Plant Pickup</strong> — Plant se khud 20L jar le jayein</li>
                         <li id="footerServiceDelivery"><strong>₹20 Home Delivery</strong> — Ghar ke gate tak Tempo se delivery</li>
                         <li id="footerServiceBulk"><strong>Party &amp; Function Bulk Order</strong> — 100+ Jars pe <strong>10% OFF</strong> (₹18/jar)</li>
-                        <li><strong>Monthly Khata</strong> — Rozana customers ke liye aasan hisaab</li>
+                        <li data-i18n="footer_srv_khata"><strong>Monthly Khata</strong> — Rozana customers ke liye aasan hisaab</li>
                       </ul>
                     </div>
                   </div>
@@ -84,7 +84,7 @@ export default function Footer() {
       
               
               <div className="footer-payments reveal-on-scroll" aria-label="Accepted Payment Methods">
-                <span className="footer-payments-label">We Accept:</span>
+                <span className="footer-payments-label" data-i18n="footer_we_accept">We Accept:</span>
                 <div className="footer-payment-badges">
                   <span className="payment-pill pay-phonepe">
                     <svg className="pay-logo-svg" viewBox="0 0 24 24" aria-hidden="true">
@@ -127,7 +127,7 @@ export default function Footer() {
                       <rect x="4" y="7" width="16" height="10" rx="1.6" fill="none" stroke="#DCFCE7" strokeWidth="1.2" />
                       <text x="12" y="15.3" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontWeight="800" fontFamily="sans-serif">₹</text>
                     </svg>
-                    <span>Cash</span>
+                    <span data-i18n="footer_pay_cash">Cash</span>
                   </span>
                 </div>
               </div>
@@ -137,9 +137,9 @@ export default function Footer() {
           
           <div className="footer-copyright-bar">
             <div className="container">
-              <a className="copyright-sub" href="/admin">Owner admin panel</a>
-              <p className="copyright-main">© 2026 Pure Aqua Balidih. All Rights Reserved.</p>
-              <p className="copyright-sub">💧 Saaf Paani, Sahi Daam — Proudly Serving Balidih</p>
+              <a className="copyright-sub" href="/admin" data-i18n="footer_admin_link">Owner admin panel</a>
+              <p className="copyright-main" data-i18n="footer_copyright">© 2026 Pure Aqua Balidih. All Rights Reserved.</p>
+              <p className="copyright-sub" data-i18n="footer_tagline">💧 Saaf Paani, Sahi Daam — Proudly Serving Balidih</p>
             </div>
           </div>
         </footer>
@@ -148,11 +148,11 @@ export default function Footer() {
         <div className="floating-fab-stack" aria-label="Direct Call aur WhatsApp">
           <a href="tel:+919798093596" id="fabCallBtn" className="fab-btn fab-call" aria-label="Jeeshan Ali ko Call karein">
             <Phone className="size-4" aria-hidden="true" />
-            <span>Call Now</span>
+            <span data-i18n="fab_call">Call Now</span>
           </a>
           <a href="https://wa.me/919798093596?text=Namaste%20Jeeshan%20Ali%20ji%2C%20mujhe%20Pure%20Aqua%2020L%20water%20jar%20mangwana%20hai." id="fabWaBtn" target="_blank" rel="noopener noreferrer" className="fab-btn fab-wa" aria-label="WhatsApp par message karein">
             <MessageCircle className="size-4" aria-hidden="true" />
-            <span>WhatsApp</span>
+            <span data-i18n="fab_wa">WhatsApp</span>
           </a>
         </div>
 
@@ -160,11 +160,11 @@ export default function Footer() {
         <nav className="mobile-bottom-dock" aria-label="Quick Mobile Actions">
           <a href="tel:+919798093596" className="dock-btn dock-btn-call" aria-label="Call Now">
             <Phone className="size-4" aria-hidden="true" />
-            <span>Call Now</span>
+            <span data-i18n="dock_call">Call Now</span>
           </a>
           <a href="#order" className="dock-btn dock-btn-order" aria-label="Order Now">
             <Droplets className="size-4" aria-hidden="true" />
-            <span>Order Now</span>
+            <span data-i18n="dock_order">Order Now</span>
           </a>
           <a
             href="https://wa.me/919798093596?text=Namaste%20Jeeshan%20Ali%20ji%2C%20mujhe%20Pure%20Aqua%2020L%20water%20jar%20mangwana%20hai."
@@ -174,7 +174,7 @@ export default function Footer() {
             aria-label="WhatsApp"
           >
             <MessageCircle className="size-4" aria-hidden="true" />
-            <span>WhatsApp</span>
+            <span data-i18n="dock_wa">WhatsApp</span>
           </a>
         </nav>
       

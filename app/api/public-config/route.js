@@ -1,10 +1,16 @@
-import { DEFAULT_SITE_SETTINGS } from "../../site-config";
+import {
+  DEFAULT_SITE_SETTINGS,
+  extractAreaNames,
+  normalizeDeliveryAreaRoutes,
+} from "../../site-config";
 import { getAdminFirestore } from "../../../lib/firebaseAdmin";
 
 export const revalidate = 30;
 
 function pickPublicFields(raw = {}) {
   const merged = { ...DEFAULT_SITE_SETTINGS, ...raw };
+  const deliveryAreaRoutes = normalizeDeliveryAreaRoutes(merged.deliveryAreaRoutes, merged.deliveryAreas);
+  const deliveryAreas = extractAreaNames(deliveryAreaRoutes);
   return {
     brandTitle: String(merged.brandTitle || "Pure Aqua"),
     ownerName: String(merged.ownerName || "Jeeshan Ali"),
@@ -20,10 +26,9 @@ function pickPublicFields(raw = {}) {
     homeDeliveryRate: Math.max(1, Number(merged.homeDeliveryRate) || 20),
     bulkDiscountPercent: Math.min(80, Math.max(0, Number(merged.bulkDiscountPercent ?? 10))),
     bulkDiscountMinJars: Math.max(10, Number(merged.bulkDiscountMinJars) || 100),
-    deliveryAreas: Array.isArray(merged.deliveryAreas) && merged.deliveryAreas.length > 0
-      ? merged.deliveryAreas
-      : DEFAULT_SITE_SETTINGS.deliveryAreas,
-    deliveryAreaRoutes: Array.isArray(merged.deliveryAreaRoutes) ? merged.deliveryAreaRoutes : [],
+    deliveryAreas:
+      deliveryAreas.length > 0 ? deliveryAreas : DEFAULT_SITE_SETTINGS.deliveryAreas,
+    deliveryAreaRoutes,
     currentVehicleRoute: String(merged.currentVehicleRoute || ""),
     plantAddress: String(merged.plantAddress || DEFAULT_SITE_SETTINGS.plantAddress),
     plantTiming: String(merged.plantTiming || DEFAULT_SITE_SETTINGS.plantTiming),

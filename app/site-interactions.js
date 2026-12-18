@@ -2,6 +2,16 @@
    PURE AQUA BALIDIH — Clean & Fast Local Ordering App
    ========================================================================== */
 
+import {
+  AREA_HI_MAP,
+  EVENT_TYPE_HI_MAP,
+  HI_PLACEHOLDERS,
+  HI_TRANSLATIONS,
+  LANG_STORAGE_KEY,
+  ROUTE_STATUS_HI_MAP,
+  VIDEO_CAPTIONS_HI,
+} from '../lib/i18n';
+
 (() => {
   'use strict';
 
@@ -16,6 +26,10 @@
   const OWNER_UPI_ID = 'Q607690620@ybl';
   const DEFAULT_TDS = 78;
   let remotePublicConfig = null;
+  let currentUiLang = 'en';
+  function isHindiMode() {
+    return currentUiLang === 'hi';
+  }
 
   const DEFAULT_SITE_CONFIG = {
     brandTitle: 'Pure Aqua',
@@ -74,7 +88,8 @@
       deliveryAreas:
         Array.isArray(merged.deliveryAreas) && merged.deliveryAreas.length > 0
           ? merged.deliveryAreas
-          : [...DEFAULT_SITE_CONFIG.deliveryAreas]
+          : [...DEFAULT_SITE_CONFIG.deliveryAreas],
+      deliveryAreaRoutes: Array.isArray(merged.deliveryAreaRoutes) ? merged.deliveryAreaRoutes : []
     };
   }
 
@@ -190,6 +205,7 @@
 
   let currentLiveState = { mode: 'auto', message: '', tds: DEFAULT_TDS };
   let refreshBulkCalculatorFn = null;
+  let refreshVideoLangFn = null;
   let closeVoiceOrderModalFn = null;
   let closeParentsPlanModalFn = null;
   let activeQrProfile = null;
@@ -215,12 +231,28 @@
     if (offerText) offerText.textContent = cfg.offerText || '';
 
     // 2. Hero Texts
+    const isHi = isHindiMode();
     const sloganEl = document.getElementById('heroSloganText');
     const locBadgeEl = document.getElementById('heroLocationBadgeText');
     const subTextEl = document.getElementById('heroSubText');
-    if (sloganEl && cfg.heroSlogan) sloganEl.textContent = cfg.heroSlogan;
-    if (locBadgeEl && cfg.servingBadge) locBadgeEl.textContent = cfg.servingBadge;
-    if (subTextEl && cfg.heroSubText) subTextEl.textContent = cfg.heroSubText;
+    if (sloganEl && cfg.heroSlogan) {
+      sloganEl.textContent =
+        isHi && cfg.heroSlogan === DEFAULT_SITE_CONFIG.heroSlogan
+          ? HI_TRANSLATIONS.hero_slogan_default
+          : cfg.heroSlogan;
+    }
+    if (locBadgeEl && cfg.servingBadge) {
+      locBadgeEl.textContent =
+        isHi && cfg.servingBadge === DEFAULT_SITE_CONFIG.servingBadge
+          ? HI_TRANSLATIONS.hero_location_default
+          : cfg.servingBadge;
+    }
+    if (subTextEl && cfg.heroSubText) {
+      subTextEl.textContent =
+        isHi && cfg.heroSubText === DEFAULT_SITE_CONFIG.heroSubText
+          ? HI_TRANSLATIONS.hero_sub_default
+          : cfg.heroSubText;
+    }
 
     // 3. Phone & Owner Name Links
     const headerPhone = document.getElementById('headerPhoneLink');
@@ -241,7 +273,9 @@
     }
     if (footerQuickCall) {
       footerQuickCall.href = telHref;
-      footerQuickCall.textContent = `📞 ${cfg.ownerName} ko Call Karein`;
+      footerQuickCall.textContent = isHi
+        ? `📞 ${cfg.ownerName} को कॉल करें`
+        : `📞 ${cfg.ownerName} ko Call Karein`;
     }
     if (footerDirectCall) {
       footerDirectCall.href = telHref;
@@ -267,41 +301,151 @@
     const rcBulkChip = document.getElementById('rateCardBulkChip');
     const rcBulkPrice = document.getElementById('rateCardBulkPrice');
     const rcBulkDesc = document.getElementById('rateCardBulkDesc');
-    if (rcPlant) rcPlant.innerHTML = `₹${pickupRate} <span>/ jar</span>`;
-    if (rcDel) rcDel.innerHTML = `₹${deliveryRate} <span>/ jar</span>`;
+    const jarUnit = isHi ? 'जार' : 'jar';
+    if (rcPlant) rcPlant.innerHTML = `₹${pickupRate} <span>/ ${jarUnit}</span>`;
+    if (rcDel) rcDel.innerHTML = `₹${deliveryRate} <span>/ ${jarUnit}</span>`;
     if (rcBulkChip) {
-      rcBulkChip.textContent = discPct > 0 ? `🎉 ${discPct}% OFF • Bulk Order` : '🎉 Party & Function Bulk';
+      if (isHi) {
+        rcBulkChip.textContent = discPct > 0 ? `🎉 ${discPct}% छूट • बल्क ऑर्डर` : '🎉 पार्टी और फंक्शन बल्क';
+      } else {
+        rcBulkChip.textContent = discPct > 0 ? `🎉 ${discPct}% OFF • Bulk Order` : '🎉 Party & Function Bulk';
+      }
     }
-    if (rcBulkPrice) rcBulkPrice.innerHTML = `₹${bulkRate} <span>/ jar*</span>`;
+    if (rcBulkPrice) rcBulkPrice.innerHTML = `₹${bulkRate} <span>/ ${jarUnit}*</span>`;
     if (rcBulkDesc) {
-      rcBulkDesc.textContent =
-        discPct > 0
-          ? `Party, Puja, Bhandara, Office ya kisi bhi Function ke liye ${minBulk}+ Jars par automatic ${discPct}% OFF.`
-          : `Party, Puja, Bhandara, Office ya kisi bhi Function ke liye fast Bulk 20L Jar supply.`;
+      if (isHi) {
+        rcBulkDesc.textContent =
+          discPct > 0
+            ? `पार्टी, पूजा, भंडारा, ऑफिस या किसी भी फंक्शन के लिए ${minBulk}+ जार पर अपने आप ${discPct}% छूट।`
+            : `पार्टी, पूजा, भंडारा, ऑफिस या किसी भी फंक्शन के लिए तेज़ बल्क 20L जार सप्लाई।`;
+      } else {
+        rcBulkDesc.textContent =
+          discPct > 0
+            ? `Party, Puja, Bhandara, Office ya kisi bhi Function ke liye ${minBulk}+ Jars par automatic ${discPct}% OFF.`
+            : `Party, Puja, Bhandara, Office ya kisi bhi Function ke liye fast Bulk 20L Jar supply.`;
+      }
     }
-    if (modeDeliveryBtn) modeDeliveryBtn.textContent = `🚚 Ghar Pe Delivery (₹${deliveryRate}/jar)`;
+    const rateFootnoteLine = document.getElementById('rateFootnoteLine');
+    if (rateFootnoteLine) {
+      if (isHi) {
+        rateFootnoteLine.innerHTML = `*${minBulk} से कम बल्क जार का रेट ₹${deliveryRate}/जार रहेगा। रात 11 बजे के बाद इमरजेंसी (50+ जार) के लिए सीधे <a href="${telHref}" id="rateFootnoteEmergencyPhone">${displayPhone}</a> पर कॉल करें।`;
+      } else {
+        rateFootnoteLine.innerHTML = `*${minBulk} se kam bulk jars ka rate ₹${deliveryRate}/jar rahega. Raat 11 PM ke baad emergency (50+ jars) ke liye seedhe <a href="${telHref}" id="rateFootnoteEmergencyPhone">${displayPhone}</a> par call karein.`;
+      }
+    }
+    if (modeDeliveryBtn) {
+      modeDeliveryBtn.textContent = isHi
+        ? `🚚 घर पर डिलीवरी (₹${deliveryRate}/जार)`
+        : `🚚 Ghar Pe Delivery (₹${deliveryRate}/jar)`;
+    }
     if (modeBulkBtn) {
-      modeBulkBtn.textContent =
-        discPct > 0
-          ? `🎉 Party / Function Bulk (${minBulk}+ pe ${discPct}% OFF)`
-          : `🎉 Party / Function Bulk (20+ Jars)`;
+      if (isHi) {
+        modeBulkBtn.textContent =
+          discPct > 0
+            ? `🎉 पार्टी / फंक्शन बल्क (${minBulk}+ पर ${discPct}% छूट)`
+            : `🎉 पार्टी / फंक्शन बल्क (20+ जार)`;
+      } else {
+        modeBulkBtn.textContent =
+          discPct > 0
+            ? `🎉 Party / Function Bulk (${minBulk}+ pe ${discPct}% OFF)`
+            : `🎉 Party / Function Bulk (20+ Jars)`;
+      }
     }
 
     // 5. UPI Info Box in Form
     const upiOwnerLine = document.getElementById('upiBoxOwnerLine');
     const upiCode = document.getElementById('upiBoxCode');
     const upiPayLink = document.getElementById('upiBoxPayLink');
-    if (upiOwnerLine) upiOwnerLine.innerHTML = `Owner: <strong>${escapeHtml(cfg.ownerName)}</strong> • No: <strong>${displayPhone}</strong>`;
+    if (upiOwnerLine) {
+      upiOwnerLine.innerHTML = isHi
+        ? `मालिक: <strong>${escapeHtml(cfg.ownerName)}</strong> • नंबर: <strong>${displayPhone}</strong>`
+        : `Owner: <strong>${escapeHtml(cfg.ownerName)}</strong> • No: <strong>${displayPhone}</strong>`;
+    }
     if (upiCode) upiCode.textContent = ownerUpi;
     if (upiPayLink) upiPayLink.href = `upi://pay?pa=${encodeURIComponent(ownerUpi)}&pn=${encodeURIComponent(`${cfg.ownerName} ${cfg.brandTitle}`)}&cu=INR`;
 
-    // 6. Delivery Areas Dropdown
-    if (custColonySelect && Array.isArray(cfg.deliveryAreas)) {
+    // 6. Delivery Areas Dropdown & Tempo Route Table
+    const normalizedRoutes = (
+      Array.isArray(cfg.deliveryAreaRoutes) && cfg.deliveryAreaRoutes.length > 0
+        ? cfg.deliveryAreaRoutes
+        : Array.isArray(cfg.deliveryAreas)
+        ? cfg.deliveryAreas
+        : []
+    )
+      .map((item, idx) => {
+        if (typeof item === 'string') {
+          const name = item.trim();
+          return name
+            ? {
+                id: `area-${idx + 1}`,
+                name,
+                morningTime: '6:30 – 8:00 AM',
+                eveningTime: '4:30 – 6:00 PM',
+                routeName: 'Tempo Route',
+                active: true
+              }
+            : null;
+        }
+        if (!item || typeof item !== 'object') return null;
+        const name = String(item.name || item.area || '').trim();
+        if (!name) return null;
+        const routeName = String(item.routeName || item.vehicle || 'Tempo Route').trim() || 'Tempo Route';
+        const isPaused = routeName.toLowerCase() === 'paused' || item.active === false;
+        return {
+          id: String(item.id || `area-${idx + 1}`),
+          name,
+          morningTime: String(item.morningTime || item.timing || '6:30 – 8:00 AM').trim() || '6:30 – 8:00 AM',
+          eveningTime: String(item.eveningTime || '4:30 – 6:00 PM').trim() || '4:30 – 6:00 PM',
+          routeName,
+          active: !isPaused
+        };
+      })
+      .filter(Boolean);
+
+    const activeAreaNames = normalizedRoutes
+      .filter((r) => r.active)
+      .map((r) => r.name);
+    const dropdownAreas =
+      activeAreaNames.length > 0
+        ? activeAreaNames
+        : Array.isArray(cfg.deliveryAreas)
+        ? cfg.deliveryAreas
+        : [];
+
+    if (custColonySelect && dropdownAreas.length > 0) {
       const prevVal = custColonySelect.value;
-      custColonySelect.innerHTML = cfg.deliveryAreas
-        .map((area) => `<option value="${escapeHtml(area)}">${escapeHtml(area)}</option>`)
+      custColonySelect.innerHTML = dropdownAreas
+        .map((area) => {
+          const label = isHi ? AREA_HI_MAP[area] || area : area;
+          return `<option value="${escapeHtml(area)}">${escapeHtml(label)}</option>`;
+        })
         .join('');
-      if (cfg.deliveryAreas.includes(prevVal)) custColonySelect.value = prevVal;
+      if (dropdownAreas.includes(prevVal)) custColonySelect.value = prevVal;
+    }
+
+    const eventTypeEl = document.getElementById('eventType');
+    if (eventTypeEl) {
+      Array.from(eventTypeEl.options).forEach((opt) => {
+        if (!opt.dataset.enLabel) opt.dataset.enLabel = opt.textContent;
+        opt.textContent = isHi ? EVENT_TYPE_HI_MAP[opt.value] || opt.dataset.enLabel : opt.dataset.enLabel;
+      });
+    }
+
+    const tempoRouteTableBody = document.getElementById('tempoRouteTableBody');
+    if (tempoRouteTableBody && normalizedRoutes.length > 0) {
+      tempoRouteTableBody.innerHTML = normalizedRoutes
+        .map((r) => {
+          const statusRaw = r.active ? r.routeName : 'Paused';
+          const areaLabel = isHi ? AREA_HI_MAP[r.name] || r.name : r.name;
+          const statusLabel = isHi ? ROUTE_STATUS_HI_MAP[statusRaw] || statusRaw : statusRaw;
+          return `<tr>
+            <td><strong>${escapeHtml(areaLabel)}</strong></td>
+            <td>${escapeHtml(r.morningTime)}</td>
+            <td>${escapeHtml(r.eveningTime)}</td>
+            <td>${escapeHtml(statusLabel)}</td>
+          </tr>`;
+        })
+        .join('');
     }
 
     // 7. Bulk Calculator Labels
@@ -309,16 +453,28 @@
     const bulkSubText = document.getElementById('bulkSubText');
     const bulkMinRangeLabel = document.getElementById('bulkMinRangeLabel');
     if (bulkStripBadge) {
-      bulkStripBadge.textContent = discPct > 0 ? `${minBulk}+ pe ${discPct}% OFF` : `₹${deliveryRate}/jar`;
+      if (isHi) {
+        bulkStripBadge.textContent = discPct > 0 ? `${minBulk}+ पर ${discPct}% छूट` : `₹${deliveryRate}/जार`;
+      } else {
+        bulkStripBadge.textContent = discPct > 0 ? `${minBulk}+ pe ${discPct}% OFF` : `₹${deliveryRate}/jar`;
+      }
     }
     if (bulkSubText) {
-      bulkSubText.innerHTML =
-        discPct > 0
-          ? `${minBulk} ya usse zyada jar par apne aap <strong>${discPct}% OFF</strong> lag jayega.`
-          : `Function ya party ke liye jar quantity chunein (₹${deliveryRate}/jar).`;
+      if (isHi) {
+        bulkSubText.innerHTML =
+          discPct > 0
+            ? `${minBulk} या उससे ज़्यादा जार पर अपने आप <strong>${discPct}% छूट</strong> लग जाएगी।`
+            : `फंक्शन या पार्टी के लिए जार की संख्या चुनें (₹${deliveryRate}/जार)।`;
+      } else {
+        bulkSubText.innerHTML =
+          discPct > 0
+            ? `${minBulk} ya usse zyada jar par apne aap <strong>${discPct}% OFF</strong> lag jayega.`
+            : `Function ya party ke liye jar quantity chunein (₹${deliveryRate}/jar).`;
+      }
     }
     if (bulkMinRangeLabel) {
-      bulkMinRangeLabel.textContent = discPct > 0 ? `${minBulk} (${discPct}% OFF)` : `${minBulk}`;
+      bulkMinRangeLabel.textContent =
+        discPct > 0 ? (isHi ? `${minBulk} (${discPct}% छूट)` : `${minBulk} (${discPct}% OFF)`) : `${minBulk}`;
     }
 
     // 8. Footer Services & Info
@@ -332,24 +488,58 @@
     const p30 = document.getElementById('parentsPlan30Price');
     const p15Btn = document.getElementById('parentsPkg15Btn');
     const p30Btn = document.getElementById('parentsPkg30Btn');
-    if (p15) p15.innerHTML = `₹${(15 * deliveryRate).toLocaleString('en-IN')} <span>/ mahina</span>`;
-    if (p30) p30.innerHTML = `₹${(30 * deliveryRate).toLocaleString('en-IN')} <span>/ mahina</span>`;
-    if (p15Btn) p15Btn.textContent = `15 Jars / Month (₹${(15 * deliveryRate).toLocaleString('en-IN')})`;
-    if (p30Btn) p30Btn.textContent = `30 Jars / Month (₹${(30 * deliveryRate).toLocaleString('en-IN')})`;
-    if (fHelp && cfg.footerHelpTitle) fHelp.textContent = cfg.footerHelpTitle;
-    if (fSrvPlant) fSrvPlant.innerHTML = `<strong>₹${pickupRate} Plant Pickup</strong> — Plant se khud 20L jar le jayein`;
-    if (fSrvDel) fSrvDel.innerHTML = `<strong>₹${deliveryRate} Home Delivery</strong> — Ghar ke gate tak Tempo se delivery`;
+    const monthLabel = isHi ? 'महीना' : 'mahina';
+    if (p15) p15.innerHTML = `₹${(15 * deliveryRate).toLocaleString('en-IN')} <span>/ ${monthLabel}</span>`;
+    if (p30) p30.innerHTML = `₹${(30 * deliveryRate).toLocaleString('en-IN')} <span>/ ${monthLabel}</span>`;
+    if (p15Btn) {
+      p15Btn.textContent = isHi
+        ? `15 जार / महीना (₹${(15 * deliveryRate).toLocaleString('en-IN')})`
+        : `15 Jars / Month (₹${(15 * deliveryRate).toLocaleString('en-IN')})`;
+    }
+    if (p30Btn) {
+      p30Btn.textContent = isHi
+        ? `30 जार / महीना (₹${(30 * deliveryRate).toLocaleString('en-IN')})`
+        : `30 Jars / Month (₹${(30 * deliveryRate).toLocaleString('en-IN')})`;
+    }
+    if (fHelp && cfg.footerHelpTitle) {
+      fHelp.textContent =
+        isHi && cfg.footerHelpTitle === DEFAULT_SITE_CONFIG.footerHelpTitle
+          ? HI_TRANSLATIONS.footer_help_title
+          : cfg.footerHelpTitle;
+    }
+    if (fSrvPlant) {
+      fSrvPlant.innerHTML = isHi
+        ? `<strong>₹${pickupRate} प्लांट पिकअप</strong> — प्लांट से खुद 20L जार ले जाएं`
+        : `<strong>₹${pickupRate} Plant Pickup</strong> — Plant se khud 20L jar le jayein`;
+    }
+    if (fSrvDel) {
+      fSrvDel.innerHTML = isHi
+        ? `<strong>₹${deliveryRate} होम डिलीवरी</strong> — घर के दरवाज़े तक टेम्पो से डिलीवरी`
+        : `<strong>₹${deliveryRate} Home Delivery</strong> — Ghar ke gate tak Tempo se delivery`;
+    }
     if (fSrvBulk) {
-      fSrvBulk.innerHTML =
-        discPct > 0
-          ? `<strong>Party &amp; Function Bulk Order</strong> — ${minBulk}+ Jars pe <strong>${discPct}% OFF</strong> (₹${bulkRate}/jar)`
-          : `<strong>Party &amp; Function Bulk Order</strong> — ₹${bulkRate}/jar bulk supply`;
+      if (isHi) {
+        fSrvBulk.innerHTML =
+          discPct > 0
+            ? `<strong>पार्टी और फंक्शन बल्क ऑर्डर</strong> — ${minBulk}+ जार पर <strong>${discPct}% छूट</strong> (₹${bulkRate}/जार)`
+            : `<strong>पार्टी और फंक्शन बल्क ऑर्डर</strong> — ₹${bulkRate}/जार बल्क सप्लाई`;
+      } else {
+        fSrvBulk.innerHTML =
+          discPct > 0
+            ? `<strong>Party &amp; Function Bulk Order</strong> — ${minBulk}+ Jars pe <strong>${discPct}% OFF</strong> (₹${bulkRate}/jar)`
+            : `<strong>Party &amp; Function Bulk Order</strong> — ₹${bulkRate}/jar bulk supply`;
+      }
     }
     if (fAreas) {
-      fAreas.innerHTML = `<strong>${escapeHtml(cfg.deliveryAreas.join(', '))}</strong> mein rozana Tempo rounds.`;
+      const areaJoined = dropdownAreas.map((a) => (isHi ? AREA_HI_MAP[a] || a : a)).join(', ');
+      fAreas.innerHTML = isHi
+        ? `<strong>${escapeHtml(areaJoined)}</strong> में रोज़ाना टेम्पो राउंड।`
+        : `<strong>${escapeHtml(cfg.deliveryAreas.join(', '))}</strong> mein rozana Tempo rounds.`;
     }
     if (fPlant) {
-      fPlant.innerHTML = `<strong>${escapeHtml(cfg.brandTitle)} RO Plant, Balidih</strong> (${escapeHtml(cfg.plantAddress)}) | <strong>${escapeHtml(cfg.plantTiming)}</strong>`;
+      fPlant.innerHTML = isHi
+        ? `<strong>प्योर एक्वा RO प्लांट, बालीडीह</strong> (${escapeHtml(cfg.plantAddress)}) | <strong>सुबह और शाम डिलीवरी राउंड (प्लांट खुला: 6:00 AM – 11:00 PM)</strong>`
+        : `<strong>${escapeHtml(cfg.brandTitle)} RO Plant, Balidih</strong> (${escapeHtml(cfg.plantAddress)}) | <strong>${escapeHtml(cfg.plantTiming)}</strong>`;
     }
 
     // 9. Section Visibility Toggles
@@ -399,53 +589,9 @@
     }
   }
 
-  const LANG_STORAGE_KEY = 'pure_aqua_lang_v1';
-  const HI_TRANSLATIONS = {
-    nav_rates: 'दरें (Rates)',
-    nav_order: 'ऑर्डर करें',
-    nav_bulk: 'थोक ऑर्डर',
-    nav_tempo: 'टेम्पो समय',
-    nav_contact: 'पता और कॉल',
-    hdr_order_btn: 'ऑर्डर करें',
-    rate_pickup_title: 'प्लांट से खुद ले जाएं',
-    rate_pickup_desc: 'अपना खाली जार लेकर सुबह 6 से रात 11 बजे तक प्लांट आएं। कोई बुकिंग नहीं चाहिए।',
-    rate_pickup_cta: 'प्लांट का पता देखें →',
-    rate_delivery_title: 'घर पर डिलीवरी',
-    rate_delivery_desc: 'टेम्पो छूट गया या आज जार चाहिए? 10 सेकंड में फॉर्म भरें, गाड़ी गेट पर आएगी।',
-    rate_delivery_cta: 'अभी ऑर्डर करें →',
-    rate_bulk_title: 'पार्टी और फंक्शन थोक',
-    rate_bulk_desc: 'पार्टी, पूजा, भंडारा, ऑफिस या किसी भी फंक्शन के लिए 100+ जार पर 10% छूट।',
-    order_kicker: '⚡ 10 सेकंड में ऑर्डर • सबसे आसान बुकिंग',
-    order_heading: 'घर बैठे पानी मंगवाएं',
-    order_sub: 'नाम, मोबाइल और क्षेत्र चुनें — सीधे व्हाट्सएप पर ऑर्डर भेजें, टेम्पो आपके पास आ जाएगा।',
-    voice_hint: '🎙️ टाइप करने का मन नहीं?',
-    voice_btn: 'बोल कर ऑर्डर करें',
-    lbl_name: 'नाम *',
-    lbl_phone: 'मोबाइल नंबर *',
-    hint_phone: '6, 7, 8 या 9 से शुरू होने वाला 10 अंकों का नंबर',
-    lbl_area: 'अपना क्षेत्र *',
-    lbl_qty: 'कितने जार चाहिए?',
-    btn_submit_order: '💬 ऑर्डर स्लिप देखें और व्हाट्सएप भेजें',
-    footer_tag: '💧 तुरंत सहायता • बालीडीह',
-    footer_help_title: 'जल्दी पानी चाहिए या कोई सवाल है?',
-    pwa_install: '📲 ऐप इंस्टॉल करें',
-    footer_call_btn: '📞 जीशान अली को कॉल करें',
-    footer_services_title: '💧 हमारी सेवाएं',
-    footer_areas_title: '🚚 डिलीवरी क्षेत्र',
-    footer_plant_title: '📍 प्लांट पता और समय',
-    voice_modal_title: '🎤 बोल कर ऑर्डर करें',
-    voice_guide: 'बोलें: "मुझे 2 जार चाहिए बालीडीह मेन रोड पर" या "दो जार भेज दो"',
-    voice_start_btn: 'माइक दबाएं और बोलें',
-    voice_env_note: 'हिंदी, हिंग्लिश और अंग्रेजी सपोर्टेड है',
-    voice_fill_btn: '↓ फॉर्म में भरें',
-  };
-  const HI_PLACEHOLDERS = {
-    ph_name: 'अपना नाम लिखें (जैसे: अमित कुमार)',
-    ph_phone: '10 अंकों का व्हाट्सएप नंबर',
-  };
-
   function applyLanguage(lang) {
     const isHi = lang === 'hi';
+    currentUiLang = isHi ? 'hi' : 'en';
     document.documentElement.lang = isHi ? 'hi' : 'en';
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const key = el.getAttribute('data-i18n');
@@ -469,6 +615,15 @@
     if (toggleBtn) {
       toggleBtn.textContent = isHi ? 'Eng / हिंदी' : 'हिंदी / Eng';
       toggleBtn.setAttribute('aria-pressed', isHi ? 'true' : 'false');
+    }
+    try {
+      applySiteConfigToDOM();
+      applyLiveStatus(currentLiveState);
+      updateOrderPricing();
+      refreshBulkCalculatorFn();
+      if (typeof refreshVideoLangFn === 'function') refreshVideoLangFn();
+    } catch (_) {
+      // Ignore if DOM not fully bound yet
     }
   }
 
@@ -802,26 +957,35 @@
     const istDate = new Date(utcMs + 5.5 * 3600000);
     const istHour = istDate.getHours();
 
+    const isHi = isHindiMode();
     if (istHour >= 7 && istHour < 11) {
       return {
-        text: '🟢 Morning Round chal raha hai (7:00 – 11:00 AM) • Balidih Route',
+        text: isHi
+          ? '🟢 सुबह का टेम्पो राउंड चल रहा है (7:00 – 11:00 AM) • बालीडीह रूट'
+          : '🟢 Morning Round chal raha hai (7:00 – 11:00 AM) • Balidih Route',
         closed: false
       };
     }
     if (istHour >= 16 && istHour < 20) {
       return {
-        text: '🟢 Evening Round chal raha hai (4:00 – 8:00 PM) • Balidih Route',
+        text: isHi
+          ? '🟢 शाम का टेम्पो राउंड चल रहा है (4:00 – 8:00 PM) • बालीडीह रूट'
+          : '🟢 Evening Round chal raha hai (4:00 – 8:00 PM) • Balidih Route',
         closed: false
       };
     }
     if (istHour >= 21 || istHour < 6) {
       return {
-        text: '🔴 Plant Closed (9:00 PM – 6:00 AM) • Subah 6 AM khulega',
+        text: isHi
+          ? '🔴 प्लांट अभी बंद है (रात 9:00 – सुबह 6:00 बजे) • सुबह 6 AM खुलेगा'
+          : '🔴 Plant Closed (9:00 PM – 6:00 AM) • Subah 6 AM khulega',
         closed: true
       };
     }
     return {
-      text: '💧 Plant Khula Hai • Morning (7–11 AM) & Evening (4–8 PM) Round',
+      text: isHi
+        ? '💧 प्लांट खुला है • सुबह (7–11 AM) और शाम (4–8 PM) टेम्पो राउंड'
+        : '💧 Plant Khula Hai • Morning (7–11 AM) & Evening (4–8 PM) Round',
       closed: false
     };
   }
@@ -851,7 +1015,9 @@
     if (tempoRadarDot) tempoRadarDot.classList.toggle('is-closed', isClosed);
 
     if (heroTdsText) {
-      heroTdsText.textContent = `💧 Aaj ka TDS: ${safeState.tds} (Meetha Paani) • UV Pure • Sealed Jar`;
+      heroTdsText.textContent = isHindiMode()
+        ? `💧 आज का TDS: ${safeState.tds} (मीठा पानी) • UV शुद्ध • सील पैक जार`
+        : `💧 Aaj ka TDS: ${safeState.tds} (Meetha Paani) • UV Pure • Sealed Jar`;
     }
     if (labModalTdsCell) {
       labModalTdsCell.innerHTML = `<strong>${safeState.tds} ppm</strong>`;
@@ -1257,7 +1423,9 @@
 
       if (captionEl && currentStage && stageIdx !== lastStageIdx) {
         lastStageIdx = stageIdx;
-        captionEl.textContent = currentStage.caption;
+        captionEl.textContent = isHindiMode()
+          ? VIDEO_CAPTIONS_HI[stageIdx] || currentStage.caption
+          : currentStage.caption;
       }
       if (progressEl) {
         progressEl.style.width = `${((normalizedElapsed / TOTAL_MS) * 100).toFixed(1)}%`;
@@ -1280,9 +1448,28 @@
       }
     }
 
+    function updateVideoLabels() {
+      if (toggleBtn) {
+        toggleBtn.textContent = playing
+          ? isHindiMode()
+            ? HI_TRANSLATIONS.video_pause_btn
+            : '⏸ Pause'
+          : isHindiMode()
+          ? HI_TRANSLATIONS.video_play_btn
+          : '▶ Play';
+      }
+      if (captionEl && lastStageIdx >= 0 && stages[lastStageIdx]) {
+        captionEl.textContent = isHindiMode()
+          ? VIDEO_CAPTIONS_HI[lastStageIdx] || stages[lastStageIdx].caption
+          : stages[lastStageIdx].caption;
+      }
+    }
+
+    refreshVideoLangFn = updateVideoLabels;
+
     function togglePlay() {
       playing = !playing;
-      if (toggleBtn) toggleBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
+      updateVideoLabels();
       if (playing) scheduleNextFrame();
     }
 
@@ -1752,12 +1939,19 @@
     const qty = Number.isNaN(raw) ? min : Math.min(1000, Math.max(min, raw));
     const pricing = calculateTotal(qty);
 
+    const isHi = isHindiMode();
     if (pricing.discountApplied) {
-      priceCalculationLine.textContent = `${qty} Jars × ₹${pricing.rate} (${pricing.discountPct}% OFF)`;
+      priceCalculationLine.textContent = isHi
+        ? `${qty} जार × ₹${pricing.rate} (${pricing.discountPct}% छूट)`
+        : `${qty} Jars × ₹${pricing.rate} (${pricing.discountPct}% OFF)`;
     } else if (orderMode === 'bulk') {
-      priceCalculationLine.textContent = `${qty} Jars × ₹${pricing.rate}`;
+      priceCalculationLine.textContent = isHi
+        ? `${qty} जार × ₹${pricing.rate}`
+        : `${qty} Jars × ₹${pricing.rate}`;
     } else {
-      priceCalculationLine.textContent = `${qty} Jar${qty > 1 ? 's' : ''} × ₹${pricing.rate}`;
+      priceCalculationLine.textContent = isHi
+        ? `${qty} जार × ₹${pricing.rate}`
+        : `${qty} Jar${qty > 1 ? 's' : ''} × ₹${pricing.rate}`;
     }
 
     orderTotalAmount.textContent = `₹${pricing.total.toLocaleString('en-IN')}`;
@@ -1773,7 +1967,7 @@
       jarWaterFillGroup.setAttribute('transform', `translate(0 ${translateY})`);
     }
     if (jarFillLabel) {
-      jarFillLabel.textContent = `20L × ${qty}`;
+      jarFillLabel.textContent = isHindiMode() ? `20 लीटर × ${qty}` : `20L × ${qty}`;
     }
   }
 
@@ -2414,10 +2608,13 @@
       const finalPrice = hasDiscount ? qty * discountedRate : originalPrice;
       const savedAmount = originalPrice - finalPrice;
 
+      const isHi = isHindiMode();
       if (hasDiscount) {
         bulkOriginalPrice.textContent = `₹${originalPrice.toLocaleString('en-IN')}`;
         bulkOriginalPrice.hidden = false;
-        bulkDiscountBadge.textContent = `🎉 ${discPct}% Bulk Discount Applied! Aapne ₹${savedAmount.toLocaleString('en-IN')} bachaye!`;
+        bulkDiscountBadge.textContent = isHi
+          ? `🎉 ${discPct}% बल्क छूट लागू! आपने ₹${savedAmount.toLocaleString('en-IN')} बचाए!`
+          : `🎉 ${discPct}% Bulk Discount Applied! Aapne ₹${savedAmount.toLocaleString('en-IN')} bachaye!`;
         bulkDiscountBadge.hidden = false;
         bulkDiscountHint.hidden = true;
 
@@ -2432,7 +2629,9 @@
         bulkDiscountBadge.classList.remove('is-celebrating');
         bulkDiscountHint.hidden = discPct <= 0;
         if (discPct > 0) {
-          bulkDiscountHint.textContent = `${minJars}+ jars chunein — turant ${discPct}% OFF (₹${discountedRate}/jar) payein.`;
+          bulkDiscountHint.textContent = isHi
+            ? `${minJars}+ जार चुनें — तुरंत ${discPct}% छूट (₹${discountedRate}/जार) पाएं।`
+            : `${minJars}+ jars chunein — turant ${discPct}% OFF (₹${discountedRate}/jar) payein.`;
         }
       }
       wasDiscountApplied = hasDiscount;
@@ -2465,8 +2664,11 @@
       const factor = guestSeason === 'garmi' ? 0.16 : 0.1;
       const rawJars = Math.ceil((guests * factor) / 5) * 5;
       const recJars = Math.min(500, Math.max(20, rawJars));
-      const seasonLabel = guestSeason === 'garmi' ? 'Garmi' : 'Sardi';
-      guestCalcRecommendation.textContent = `💡 ${guests} mehmaanon (${seasonLabel}) ke liye approx ${recJars} jars lagte hain — slider set ho gaya!`;
+      const isHi = isHindiMode();
+      const seasonLabel = guestSeason === 'garmi' ? (isHi ? 'गर्मी' : 'Garmi') : (isHi ? 'सर्दी' : 'Sardi');
+      guestCalcRecommendation.textContent = isHi
+        ? `💡 ${guests} मेहमानों (${seasonLabel}) के लिए लगभग ${recJars} जार लगते हैं — स्लाइडर सेट हो गया!`
+        : `💡 ${guests} mehmaanon (${seasonLabel}) ke liye approx ${recJars} jars lagte hain — slider set ho gaya!`;
       updateBulkCalc(recJars);
     }
 

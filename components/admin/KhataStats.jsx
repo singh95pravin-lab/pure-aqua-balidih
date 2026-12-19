@@ -5,7 +5,13 @@ import { money } from "../../lib/formatters";
 
 export default function KhataStats({ totals, totalCustomers, firebaseStatus }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between px-1">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          📊 Overall (Ab Tak Ka Total)
+        </span>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <article className="rounded-2xl border border-rose-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/90">
         <div className="flex items-center justify-between">
           <p className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Lena Hai (Total Baaki)</p>
@@ -43,6 +49,7 @@ export default function KhataStats({ totals, totalCustomers, firebaseStatus }) {
           {firebaseStatus === "connected" ? "Firebase Synced" : "Delivered − Returned balance"}
         </p>
       </article>
+      </div>
     </div>
   );
 }

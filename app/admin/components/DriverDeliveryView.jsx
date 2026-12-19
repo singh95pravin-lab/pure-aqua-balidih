@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Droplets, LogOut, MapPin, Minus, Phone, Plus, RefreshCw } from "lucide-react";
+import { CheckCircle2, Droplets, Lock, LogOut, MapPin, Minus, Phone, Plus, RefreshCw } from "lucide-react";
 
 export default function DriverDeliveryView({ onLogout }) {
   const [routeData, setRouteData] = useState({ todayIso: "", totalStops: 0, skippedCount: 0, groups: [] });
@@ -227,9 +227,10 @@ export default function DriverDeliveryView({ onLogout }) {
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <strong className="text-lg font-black text-slate-950">{stop.customerName}</strong>
-                          {stop.driverCompleted && (
-                            <span className="rounded-full bg-emerald-700 px-2.5 py-0.5 text-xs font-black text-white tabular-nums">
-                              ✓ DELIVERED ({stop.driverCompleted.jarsGiven} Jars)
+                          {(stop.driverCompleted || stop.driverLocked) && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-0.5 text-xs font-black text-white tabular-nums">
+                              <Lock className="size-3" />
+                              Delivered &amp; Locked • ₹{Number(stop.driverCompleted?.cashOrUpiReceived || 0)} Recorded
                             </span>
                           )}
                         </div>
@@ -263,6 +264,15 @@ export default function DriverDeliveryView({ onLogout }) {
                       </a>
                     </div>
 
+                  {stop.driverCompleted || stop.driverLocked ? (
+                    <div className="mt-2.5 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-100/80 px-3 text-xs font-black text-emerald-900">
+                      <Lock className="size-4 shrink-0" />
+                      <span>
+                        🔒 Delivered &amp; Locked • {Number(stop.driverCompleted?.jarsGiven ?? stop.jars ?? 0)} Jars • ₹
+                        {Number(stop.driverCompleted?.cashOrUpiReceived || 0)} Recorded
+                      </span>
+                    </div>
+                  ) : (
                     <button
                       type="button"
                       disabled={stop.isSkippedToday}
@@ -272,6 +282,7 @@ export default function DriverDeliveryView({ onLogout }) {
                       <CheckCircle2 className="size-5" />
                       Mark Delivered
                     </button>
+                  )}
                   </article>
                 );
               })}

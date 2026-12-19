@@ -2189,7 +2189,7 @@ import {
         : `https://maps.google.com/?q=${encodeURIComponent(`${area}, Balidih, Bokaro`)}`;
 
     const order = {
-      id: `PA-${Math.floor(100 + Math.random() * 899)}`,
+      id: `PA-${Math.floor(10000 + Math.random() * 90000)}`,
       customerName: name,
       phone: phoneCheck.digits,
       mode: orderMode,
@@ -2794,7 +2794,7 @@ import {
       ];
       const lastBulk = loadLastOrder();
       populateHiddenFormFields(document.getElementById('bulkSlipWaForm'), {
-        id: `PA-${Date.now().toString().slice(-4)}`,
+        id: `PA-${Math.floor(10000 + Math.random() * 90000)}`,
         customerName: (custNameInput && custNameInput.value.trim()) || (lastBulk && lastBulk.name) || 'Bulk Inquiry',
         phone: (custPhoneInput && custPhoneInput.value.trim()) || (lastBulk && lastBulk.phone) || '',
         mode: 'bulk',
@@ -3038,7 +3038,7 @@ import {
         const cfg = getSiteConfig();
         const qty = details.qty || 1;
         populateHiddenFormFields(voiceForm, {
-          id: `PA-${Date.now().toString().slice(-4)}`,
+          id: `PA-${Math.floor(10000 + Math.random() * 90000)}`,
           customerName: name,
           phone,
           mode: 'delivery',

@@ -23,14 +23,13 @@ const OWNER_PHONE = "+91 9798093596";
 const money = (v) => `₹${Math.abs(Number(v || 0)).toLocaleString("en-IN")}`;
 
 function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+  return ist.toISOString().slice(0, 10);
 }
 
 function offsetIso(deltaDays) {
-  const d = new Date();
-  d.setDate(d.getDate() + deltaDays);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const ist = new Date(Date.now() + (5.5 * 3600 + deltaDays * 86400) * 1000);
+  return ist.toISOString().slice(0, 10);
 }
 
 const MONTH_MAP = {
@@ -125,6 +124,7 @@ function formatDayLabel(iso) {
 
 function nowStamp() {
   return new Date().toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -823,6 +823,9 @@ export default function KhataBook({
   const dailyReport = useMemo(() => {
     let saleAmount = 0;
     let paidAmount = 0;
+    let sameDayPaidAmount = 0;
+    let oldRecoveryAmount = 0;
+    let newUdhaarAmount = 0;
     let billCount = 0;
     let paymentCount = 0;
     let jarsGiven = 0;
@@ -830,20 +833,27 @@ export default function KhataBook({
     const entries = [];
 
     customers.forEach((cust) => {
+      let custDayBill = 0;
+      let custDayPaid = 0;
+
       (cust.transactions || []).forEach((tx) => {
         if (resolveTxIsoDate(tx) !== selectedDay) return;
         const amt = Number(tx.amount || 0);
         if (tx.type === "bill") {
           saleAmount += amt;
+          custDayBill += amt;
           billCount += 1;
         } else if (tx.type === "payment") {
           paidAmount += amt;
+          custDayPaid += amt;
           paymentCount += 1;
         } else if (tx.type === "adjustment") {
           if (tx.adjustmentDirection === "credit") {
             paidAmount += amt;
+            custDayPaid += amt;
           } else {
             saleAmount += amt;
+            custDayBill += amt;
           }
         }
         jarsGiven += Number(tx.jarsGiven || 0);
@@ -855,13 +865,21 @@ export default function KhataBook({
           tx,
         });
       });
+
+      const sameDayForCust = Math.min(custDayBill, custDayPaid);
+      const oldRecForCust = Math.max(0, custDayPaid - sameDayForCust);
+      const newDueForCust = Math.max(0, custDayBill - sameDayForCust);
+      sameDayPaidAmount += sameDayForCust;
+      oldRecoveryAmount += oldRecForCust;
+      newUdhaarAmount += newDueForCust;
     });
 
-    const netDue = saleAmount - paidAmount;
     return {
       saleAmount,
       paidAmount,
-      netDue,
+      sameDayPaidAmount,
+      oldRecoveryAmount,
+      netDue: newUdhaarAmount,
       billCount,
       paymentCount,
       jarsGiven,
@@ -1749,21 +1767,23 @@ export default function KhataBook({
               {selectedDay === todayIso() ? "Aaj Paisa Aaya (Jama)" : "Is Din Paisa Aaya"}
             </p>
             <p className="mt-1 text-2xl font-black text-emerald-700">{money(dailyReport.paidAmount)}</p>
-            <p className="mt-1 text-xs text-slate-500">{dailyReport.paymentCount} payments mile</p>
+            <p className="mt-1 text-xs text-slate-500">
+              {selectedDay === todayIso() ? "Aaj ke bill se" : "Is din ke bill se"} {money(dailyReport.sameDayPaidAmount)} • Purani wasooli {money(dailyReport.oldRecoveryAmount)}
+            </p>
           </div>
 
           <div className={`rounded-xl border p-3.5 shadow-xs ${dailyReport.netDue > 0 ? "border-rose-200 bg-rose-50/40" : "border-emerald-200 bg-emerald-50/40"}`}>
             <p className={`text-[11px] font-bold uppercase tracking-wider ${dailyReport.netDue > 0 ? "text-rose-700" : "text-emerald-700"}`}>
-              {selectedDay === todayIso() ? "Aaj Kitna Baaki Raha" : "Is Din Ka Baaki"}
+              {selectedDay === todayIso() ? "Aaj Kitna Baaki Raha" : "Is Din Kitna Baaki Raha"}
             </p>
             <p className={`mt-1 text-2xl font-black ${dailyReport.netDue > 0 ? "text-rose-700" : "text-emerald-700"}`}>
               {dailyReport.netDue > 0 ? money(dailyReport.netDue) : "₹0"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               {dailyReport.netDue > 0
-                ? "Aaj ke sale mein udhaar baaki"
-                : dailyReport.paidAmount > dailyReport.saleAmount
-                ? `Purana vasooli +${money(dailyReport.paidAmount - dailyReport.saleAmount)}`
+                ? `${selectedDay === todayIso() ? "Aaj" : "Is din"} ki supply mein udhaar baaki`
+                : dailyReport.oldRecoveryAmount > 0
+                ? `Purani wasooli +${money(dailyReport.oldRecoveryAmount)}`
                 : "Koi naya udhaar nahi"}
             </p>
           </div>
@@ -2608,7 +2628,7 @@ export default function KhataBook({
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-bold text-sky-900">
-                        Entry / Supply Tareekh (Kis Din Jar Diya) *
+                        Supply / Delivery Tarikh (सप्लाई तारीख) *
                       </label>
                       <input
                         type="date"
@@ -2623,7 +2643,7 @@ export default function KhataBook({
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-slate-700">
-                        Vasooli Tareekh (Payment Due Date — Optional)
+                        Wasooli Reminder Tarikh (वसूली तारीख — Optional)
                       </label>
                       <input
                         type="date"

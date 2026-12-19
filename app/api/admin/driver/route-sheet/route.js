@@ -45,7 +45,12 @@ export async function GET(request) {
   const activeOrders = ordersRes.ok ? ordersRes.orders : snap.websiteOrders || [];
 
   activeOrders.forEach((o) => {
-    if (!ACTIVE_ORDER_STATUSES.has(String(o.status || "New"))) return;
+    const statusStr = String(o.status || "New");
+    const isTodayDriverDelivered =
+      statusStr === "Delivered" &&
+      (Boolean(o.driverLocked) || o.deliveredBy === "driver") &&
+      (o.isoDate === todayIso || String(o.deliveredAt || "").startsWith(todayIso));
+    if (!ACTIVE_ORDER_STATUSES.has(statusStr) && !isTodayDriverDelivered) return;
     const phone = cleanPhone10(o.phone);
     stops.push({
       stopId: o.id,
@@ -55,16 +60,19 @@ export async function GET(request) {
       landmark: o.landmark || "",
       phone,
       jars: Number(o.jars || 1),
+      amount: Number(o.amount || 0),
       gpsLink: o.gpsLink || "",
-      status: o.status || "New",
+      status: statusStr,
       isSkippedToday: skipMap.has(phone),
       skipReason: skipMap.get(phone) || "",
       driverCompleted: o.driverCompleted || null,
+      driverLocked: Boolean(o.driverLocked || statusStr === "Delivered"),
     });
   });
 
   (snap.parentPlans || []).forEach((p) => {
     const phone = cleanPhone10(p.parentPhone);
+    const completedToday = p.lastDriverCompletedIso === todayIso;
     stops.push({
       stopId: p.id,
       stopType: "parents_plan",
@@ -74,10 +82,11 @@ export async function GET(request) {
       phone,
       jars: 1,
       gpsLink: "",
-      status: "Regular Plan",
+      status: completedToday ? "Delivered" : "Regular Plan",
       isSkippedToday: skipMap.has(phone),
       skipReason: skipMap.get(phone) || "",
-      driverCompleted: p.lastDriverCompletedIso === todayIso ? p.driverCompleted : null,
+      driverCompleted: completedToday ? p.driverCompleted : null,
+      driverLocked: Boolean(completedToday && p.driverLocked),
     });
   });
 

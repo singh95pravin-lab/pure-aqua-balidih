@@ -89,7 +89,7 @@ export async function POST(request) {
     const phone = cleanPhone10(fields.phone || "");
     const jars = Math.max(1, Math.min(2000, Math.round(Number(fields.jars || 1))));
     const rawId = String(fields.id || "").replace(/^#+/, "").trim().toUpperCase();
-    const id = rawId || `PA-${Date.now().toString().slice(-4)}`;
+    const id = rawId || `PA-${Math.floor(10000 + Math.random() * 90000)}`;
 
     console.log("[WA_REDIRECT_HIT]", { id, phone, jars });
 

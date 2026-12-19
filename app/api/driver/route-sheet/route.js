@@ -1,5 +1,8 @@
 import { verifyDriverRequest } from "../_auth.js";
 import { fetchAuthorizedFirebaseSnapshot, getTodayIso } from "../../admin/intelligence/tools.js";
+import { listCanonicalOrders } from "../../../../lib/ordersStore.js";
+
+export const dynamic = "force-dynamic";
 
 function cleanPhone10(raw) {
   let digits = String(raw || "").replace(/\D/g, "");
@@ -16,9 +19,12 @@ export async function GET(request) {
     return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
-  const snap = await fetchAuthorizedFirebaseSnapshot();
-  if (!snap.ok) {
-    return Response.json({ ok: false, error: snap.error || "Unable to load route sheet." }, { status: 502 });
+  const [snap, ordersRes] = await Promise.all([
+    fetchAuthorizedFirebaseSnapshot({ bypassCache: true }),
+    listCanonicalOrders(),
+  ]);
+  if (!snap.ok && !ordersRes.ok) {
+    return Response.json({ ok: false, error: snap.error || ordersRes.error || "Unable to load route sheet." }, { status: 502 });
   }
 
   const todayIso = getTodayIso();
@@ -29,10 +35,16 @@ export async function GET(request) {
   });
 
   const stops = [];
+  const activeOrders = ordersRes.ok ? ordersRes.orders : snap.websiteOrders || [];
 
-  // 1. Active Website Orders
-  (snap.websiteOrders || []).forEach((o) => {
-    if (!ACTIVE_ORDER_STATUSES.has(String(o.status || "New"))) return;
+  // 1. Active Website Orders + today's driver-delivered (locked) orders
+  activeOrders.forEach((o) => {
+    const statusStr = String(o.status || "New");
+    const isTodayDriverDelivered =
+      statusStr === "Delivered" &&
+      (Boolean(o.driverLocked) || o.deliveredBy === "driver") &&
+      (o.isoDate === todayIso || String(o.deliveredAt || "").startsWith(todayIso));
+    if (!ACTIVE_ORDER_STATUSES.has(statusStr) && !isTodayDriverDelivered) return;
     const phone = cleanPhone10(o.phone);
     stops.push({
       stopId: o.id,
@@ -42,17 +54,20 @@ export async function GET(request) {
       landmark: o.landmark || "",
       phone,
       jars: Number(o.jars || 1),
+      amount: Number(o.amount || 0),
       gpsLink: o.gpsLink || "",
-      status: o.status || "New",
+      status: statusStr,
       isSkippedToday: skipMap.has(phone),
       skipReason: skipMap.get(phone) || "",
       driverCompleted: o.driverCompleted || null,
+      driverLocked: Boolean(o.driverLocked || statusStr === "Delivered"),
     });
   });
 
   // 2. Regular Parents Plan Deliveries
   (snap.parentPlans || []).forEach((p) => {
     const phone = cleanPhone10(p.parentPhone);
+    const completedToday = p.lastDriverCompletedIso === todayIso;
     stops.push({
       stopId: p.id,
       stopType: "parents_plan",
@@ -62,10 +77,11 @@ export async function GET(request) {
       phone,
       jars: 1,
       gpsLink: "",
-      status: "Regular Plan",
+      status: completedToday ? "Delivered" : "Regular Plan",
       isSkippedToday: skipMap.has(phone),
       skipReason: skipMap.get(phone) || "",
-      driverCompleted: p.lastDriverCompletedIso === todayIso ? p.driverCompleted : null,
+      driverCompleted: completedToday ? p.driverCompleted : null,
+      driverLocked: Boolean(completedToday && p.driverLocked),
     });
   });
 
@@ -83,11 +99,14 @@ export async function GET(request) {
   }));
 
   // Strict privacy: return ONLY today's route stops (no revenue, profit, Khata ledgers, archives, or settings)
-  return Response.json({
-    ok: true,
-    todayIso,
-    totalStops: stops.length,
-    skippedCount: stops.filter((s) => s.isSkippedToday).length,
-    groups,
-  });
+  return Response.json(
+    {
+      ok: true,
+      todayIso,
+      totalStops: stops.length,
+      skippedCount: stops.filter((s) => s.isSkippedToday).length,
+      groups,
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

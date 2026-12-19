@@ -252,12 +252,19 @@ export default function AdminPage() {
         setSiteSettings(loadSiteSettings());
       }
     };
+    const handleFocus = () => {
+      if (unlocked && authRole === "owner") {
+        refreshOrdersFromServer();
+      }
+    };
     window.addEventListener("storage", syncOrders);
+    window.addEventListener("focus", handleFocus);
     return () => {
       active = false;
       window.removeEventListener("storage", syncOrders);
+      window.removeEventListener("focus", handleFocus);
     };
-  }, [unlocked]);
+  }, [unlocked, authRole]);
 
   const activeOrders = orders.filter(
     (order) => !["delivered", "Delivered", "Cancelled", "Failed Delivery"].includes(order.status)

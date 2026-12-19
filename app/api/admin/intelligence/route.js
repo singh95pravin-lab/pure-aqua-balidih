@@ -328,14 +328,21 @@ export async function POST(request) {
       );
     }
 
+    const nowIso = new Date().toISOString();
     const newExpense = {
       id: `EXP-${Date.now()}`,
       date,
+      isoDate: date,
+      monthKey: date.slice(0, 7),
+      year: Number(date.slice(0, 4)),
       category,
+      title: note || category,
       amount,
       note,
+      paymentMode: String(body?.expense?.paymentMode || "Cash").trim().slice(0, 24) || "Cash",
       verifiedByOwner: true,
-      createdAt: new Date().toISOString(),
+      createdAtIso: nowIso,
+      createdAt: nowIso,
     };
     const nextExpenses = [newExpense, ...(data.expenses || [])];
     const saved = await saveVerifiedExpenseToFirebase(nextExpenses);

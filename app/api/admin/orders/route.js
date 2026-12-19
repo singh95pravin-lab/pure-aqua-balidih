@@ -1,6 +1,6 @@
 import { logSecurityAudit, verifyOwnerRequest } from "../_auth.js";
 import { getAdminFirestore } from "../../../../lib/firebaseAdmin.js";
-import { listCanonicalOrders } from "../../../../lib/ordersStore.js";
+import { deleteCanonicalOrder, listCanonicalOrders, updateCanonicalOrder } from "../../../../lib/ordersStore.js";
 import { syncReferralOnOrderStatus } from "../../../../lib/referrals.js";
 import {
   fetchAuthorizedFirebaseSnapshot,
@@ -226,13 +226,16 @@ export async function PATCH(request) {
     return Response.json({ ok: false, error: "Missing orderId" }, { status: 400 });
   }
 
-  const snap = await fetchAuthorizedFirebaseSnapshot({ bypassCache: true });
-  if (!snap.ok) {
-    return Response.json({ ok: false, error: snap.error || "Firebase error" }, { status: 502 });
+  const [snap, ordersRes] = await Promise.all([
+    fetchAuthorizedFirebaseSnapshot({ bypassCache: true }),
+    listCanonicalOrders(),
+  ]);
+  if (!snap.ok && !ordersRes.ok) {
+    return Response.json({ ok: false, error: snap.error || ordersRes.error || "Firebase error" }, { status: 502 });
   }
 
-  const orders = Array.isArray(snap.websiteOrders) ? [...snap.websiteOrders] : [];
-  const idx = orders.findIndex((o) => o.id === orderId);
+  const orders = ordersRes.ok ? [...ordersRes.orders] : Array.isArray(snap.websiteOrders) ? [...snap.websiteOrders] : [];
+  const idx = orders.findIndex((o) => String(o.id || "").toUpperCase() === orderId.toUpperCase());
   if (idx < 0) {
     return Response.json({ ok: false, error: `Order ${orderId} not found` }, { status: 404 });
   }
@@ -264,14 +267,14 @@ export async function PATCH(request) {
       ],
     };
 
-    const saved = await saveAdminFieldToFirebase("websiteOrdersJson", orders);
+    const saved = await updateCanonicalOrder(currentOrder.id, orders[idx]);
     if (!saved.ok) {
       return Response.json({ ok: false, error: saved.error || "Failed to update order" }, { status: 502 });
     }
     if (nextStatus === "Cancelled" || nextStatus === "Failed Delivery") {
-      await syncReferralOnOrderStatus({ orderId, newStatus: nextStatus }).catch(() => null);
+      await syncReferralOnOrderStatus({ orderId: currentOrder.id, newStatus: nextStatus }).catch(() => null);
     }
-    logSecurityAudit("admin_order_status_updated", { orderId, status: nextStatus });
+    logSecurityAudit("admin_order_status_updated", { orderId: currentOrder.id, status: nextStatus });
     return Response.json({ ok: true, order: orders[idx], orders });
   }
 
@@ -287,12 +290,9 @@ export async function PATCH(request) {
         { status: currentOrder.status === "New" ? "Confirmed" : currentOrder.status, at: nowIso, by: "owner", note: "PhonePe/Paytm UTR payment verified" },
       ],
     };
-    const saved = await saveAdminFieldToFirebase("websiteOrdersJson", orders);
+    const saved = await updateCanonicalOrder(currentOrder.id, orders[idx]);
     if (!saved.ok) {
       return Response.json({ ok: false, error: saved.error || "Failed to update order" }, { status: 502 });
-    }
-    if (nextStatus === "Cancelled" || nextStatus === "Failed Delivery") {
-      await syncReferralOnOrderStatus({ orderId, newStatus: nextStatus }).catch(() => null);
     }
     const rawUtr = String(currentOrder.utrNumber || String(currentOrder.paymentId || "").replace(/^UTR-/, "")).replace(/\D/g, "");
     if (/^\d{12}$/.test(rawUtr)) {
@@ -301,7 +301,7 @@ export async function PATCH(request) {
         await adminInit.db.collection("used_utrs").doc(rawUtr).set({ status: "verified", verifiedAt: nowIso }, { merge: true }).catch(() => null);
       }
     }
-    logSecurityAudit("admin_order_utr_verified", { orderId });
+    logSecurityAudit("admin_order_utr_verified", { orderId: currentOrder.id });
     return Response.json({ ok: true, order: orders[idx], orders });
   }
 
@@ -315,12 +315,9 @@ export async function PATCH(request) {
         { status: currentOrder.status || "New", at: nowIso, by: "owner", note: "UTR rejected (payment not received / fake UTR)" },
       ],
     };
-    const saved = await saveAdminFieldToFirebase("websiteOrdersJson", orders);
+    const saved = await updateCanonicalOrder(currentOrder.id, orders[idx]);
     if (!saved.ok) {
       return Response.json({ ok: false, error: saved.error || "Failed to update order" }, { status: 502 });
-    }
-    if (nextStatus === "Cancelled" || nextStatus === "Failed Delivery") {
-      await syncReferralOnOrderStatus({ orderId, newStatus: nextStatus }).catch(() => null);
     }
     const rawUtr = String(currentOrder.utrNumber || String(currentOrder.paymentId || "").replace(/^UTR-/, "")).replace(/\D/g, "");
     if (/^\d{12}$/.test(rawUtr)) {
@@ -329,30 +326,80 @@ export async function PATCH(request) {
         await adminInit.db.collection("used_utrs").doc(rawUtr).set({ status: "rejected", rejectedAt: nowIso }, { merge: true }).catch(() => null);
       }
     }
-    logSecurityAudit("admin_order_utr_rejected", { orderId });
+    logSecurityAudit("admin_order_utr_rejected", { orderId: currentOrder.id });
     return Response.json({ ok: true, order: orders[idx], orders });
   }
 
   if (action === "complete_delivery") {
+    const billId = `ORD-${currentOrder.id}`;
+    const customersList = Array.isArray(snap.customers) ? snap.customers : [];
+    const existingKhataCust = customersList.find((c) =>
+      (c.transactions || []).some((t) => t.id === billId || t.linkedOrderId === currentOrder.id)
+    );
+
+    // Idempotent self-healing: if Khata already has ORD-{id} and order isn't Delivered yet,
+    // do NOT double-bill — just mark the canonical order Delivered.
+    if (existingKhataCust && currentOrder.status !== "Delivered") {
+      const recoveredOrder = {
+        ...currentOrder,
+        status: "Delivered",
+        khataLinked: true,
+        khataCustomerId: existingKhataCust.id,
+        khataTxnId: billId,
+        khataTxId: billId,
+        deliveredAt: currentOrder.deliveredAt || nowIso,
+        statusHistory: [
+          ...(Array.isArray(currentOrder.statusHistory) ? currentOrder.statusHistory : []),
+          { status: "Delivered", at: nowIso, by: "owner", note: "Delivered (recovered existing Khata entry)" },
+        ],
+      };
+      const recRes = await updateCanonicalOrder(currentOrder.id, recoveredOrder);
+      if (!recRes.ok) {
+        return Response.json({ ok: false, error: `Order recovery save failed: ${recRes.error}` }, { status: 502 });
+      }
+      orders[idx] = recoveredOrder;
+      await syncReferralOnOrderStatus({
+        orderId: currentOrder.id,
+        newStatus: "Delivered",
+        deliveredJars: Number(currentOrder.jars || 1),
+        actualAmountPayable: Number(currentOrder.amount || 0),
+        paymentReceived: Number(body?.paymentReceived ?? 0),
+      }).catch(() => null);
+
+      logSecurityAudit("admin_delivery_recovered_khata_linked", {
+        orderId: currentOrder.id,
+        khataCustomerId: existingKhataCust.id,
+        billTxId: billId,
+      });
+
+      return Response.json({
+        ok: true,
+        recovered: true,
+        order: recoveredOrder,
+        orders,
+        customers: customersList,
+      });
+    }
+
     const result = applyDeliveryVerification({
       order: currentOrder,
-      customers: snap.customers || [],
+      customers: customersList,
       payload: body,
     });
     if (!result.ok) {
       return Response.json({ ok: false, error: result.error }, { status: result.status });
     }
 
-    orders[idx] = result.updatedOrder;
+    orders[idx] = { ...result.updatedOrder, khataTxnId: result.billTxId };
 
-    // Persist Khata first, then Order; rollback Khata if Order save fails
+    // Persist Khata first, then canonical Order; rollback Khata if Order save fails
     const khataRes = await saveAdminFieldToFirebase("khataCustomersJson", result.nextCustomers);
     if (!khataRes.ok) {
       return Response.json({ ok: false, error: `Khata save failed: ${khataRes.error}` }, { status: 502 });
     }
-    const orderRes = await saveAdminFieldToFirebase("websiteOrdersJson", orders);
+    const orderRes = await updateCanonicalOrder(currentOrder.id, orders[idx]);
     if (!orderRes.ok) {
-      await saveAdminFieldToFirebase("khataCustomersJson", snap.customers || []);
+      await saveAdminFieldToFirebase("khataCustomersJson", customersList);
       return Response.json(
         { ok: false, error: `Order save failed (Khata rolled back): ${orderRes.error}` },
         { status: 502 }
@@ -360,7 +407,7 @@ export async function PATCH(request) {
     }
 
     await syncReferralOnOrderStatus({
-      orderId,
+      orderId: currentOrder.id,
       newStatus: "Delivered",
       deliveredJars: result.updatedOrder?.deliveryVerification?.deliveredJars ?? 0,
       actualAmountPayable: result.updatedOrder?.deliveryVerification?.actualAmountPayable ?? 0,
@@ -368,27 +415,27 @@ export async function PATCH(request) {
     }).catch(() => null);
 
     logSecurityAudit("admin_delivery_completed_khata_linked", {
-      orderId,
+      orderId: currentOrder.id,
       khataCustomerId: result.targetCustomerId,
       billTxId: result.billTxId,
     });
 
     return Response.json({
       ok: true,
-      order: result.updatedOrder,
+      order: orders[idx],
       orders,
       customers: result.nextCustomers,
     });
   }
 
   if (action === "delete_order") {
-    const nextOrders = orders.filter((o) => o.id !== orderId);
-    const saved = await saveAdminFieldToFirebase("websiteOrdersJson", nextOrders);
-    if (!saved.ok) {
-      return Response.json({ ok: false, error: saved.error || "Failed to delete order" }, { status: 502 });
+    const delRes = await deleteCanonicalOrder(currentOrder.id);
+    if (!delRes.ok) {
+      return Response.json({ ok: false, error: delRes.error || "Failed to delete order" }, { status: 502 });
     }
-    await syncReferralOnOrderStatus({ orderId, newStatus: "Deleted" }).catch(() => null);
-    logSecurityAudit("admin_order_deleted", { orderId });
+    const nextOrders = orders.filter((o) => o.id !== currentOrder.id);
+    await syncReferralOnOrderStatus({ orderId: currentOrder.id, newStatus: "Deleted" }).catch(() => null);
+    logSecurityAudit("admin_order_deleted", { orderId: currentOrder.id });
     return Response.json({ ok: true, orders: nextOrders });
   }
 

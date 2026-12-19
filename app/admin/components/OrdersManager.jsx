@@ -97,6 +97,27 @@ function PaymentBadge({ order }) {
       </span>
     );
   }
+  if (order.paymentStatus === "Paid") {
+    return (
+      <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
+        ✓ ₹{Number(order.paymentReceived ?? order.amount ?? 0)} Paid
+      </span>
+    );
+  }
+  if (order.paymentStatus === "Partial") {
+    return (
+      <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-300">
+        ₹{Number(order.paymentReceived || 0)} Paid • ₹{Number(order.remainingDue || 0)} Udhaar Due
+      </span>
+    );
+  }
+  if (order.paymentStatus === "Udhaar") {
+    return (
+      <span className="inline-flex rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-800 ring-1 ring-rose-300">
+        ₹{Number(order.remainingDue ?? order.amount ?? 0)} Udhaar Due
+      </span>
+    );
+  }
   return (
     <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
       {order.paymentMethod || "COD / Pending"}
@@ -329,7 +350,11 @@ export default function OrdersManager({
 
       if (Array.isArray(data.orders) && onOrdersChange) onOrdersChange(data.orders);
       if (Array.isArray(data.customers) && onCustomersChange) onCustomersChange(data.customers);
-      notify(`✅ Delivery verified & Khata linked for Order #${verifyModalOrder.id}!`);
+      notify(
+        data.recovered
+          ? `✅ Order #${verifyModalOrder.id} Delivered mark ho gaya (existing Khata entry synced)!`
+          : `✅ Delivery verified & Khata linked for Order #${verifyModalOrder.id}!`
+      );
       setVerifyModalOrder(null);
     } catch (err) {
       setVerifyError(err.message);
@@ -567,6 +592,11 @@ export default function OrdersManager({
                             Repeat ({prevOrders.length + 1}x)
                           </span>
                         )}
+                        {order.deliveredBy === "driver" && (
+                          <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-extrabold text-sky-800 ring-1 ring-sky-300">
+                            🚚 By Driver
+                          </span>
+                        )}
                         {order.khataLinked && (
                           <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 ring-1 ring-emerald-200">
                             Khata: {order.khataTxId}
@@ -781,7 +811,7 @@ export default function OrdersManager({
                   onChange={(e) => setVerifyForm((p) => ({ ...p, matchedCustomerId: e.target.value }))}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-sky-500"
                 >
-                  <option value="NEW">+ Create New Khata Customer ({verifyModalOrder.customerName})</option>
+                  <option value="NEW">+ Create New Khata Account ({verifyModalOrder.customerName})</option>
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} (+91 {c.phone}) — {c.id}

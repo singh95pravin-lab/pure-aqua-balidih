@@ -1,6 +1,5 @@
-const CACHE_NAME = "pure-aqua-shell-v1";
+const CACHE_NAME = "pure-aqua-shell-v3";
 const SHELL_ASSETS = [
-  "/",
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -31,9 +30,19 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/admin")) return;
 
-  // Cache-first for static images & icons
+  // Never cache HTML pages, JS bundles, API routes, or admin routes
+  if (
+    req.mode === "navigate" ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/admin") ||
+    url.pathname.startsWith("/_next/") ||
+    url.pathname.endsWith(".js")
+  ) {
+    return;
+  }
+
+  // Cache-first only for static images & icons
   if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")) {
     event.respondWith(
       caches.match(req).then((cached) => {
@@ -47,19 +56,5 @@ self.addEventListener("fetch", (event) => {
         });
       })
     );
-    return;
   }
-
-  // Network-first with cache fallback for shell pages
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok && req.mode === "navigate") {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req))
-  );
 });

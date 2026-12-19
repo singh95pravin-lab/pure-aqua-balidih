@@ -51,20 +51,32 @@ export async function POST(request) {
   let fields = {};
   try {
     const contentType = String(request.headers.get("content-type") || "").toLowerCase();
-    const raw = await request.text();
-    if (contentType.includes("application/json")) {
-      fields = JSON.parse(raw || "{}") || {};
+    if (contentType.includes("multipart/form-data")) {
+      const fd = await request.formData();
+      fields = Object.fromEntries(
+        Array.from(fd.entries()).map(([k, v]) => [k, typeof v === "string" ? v : ""])
+      );
     } else {
-      const params = new URLSearchParams(raw);
-      fields = Object.fromEntries(params.entries());
+      const raw = await request.text();
+      if (contentType.includes("application/json")) {
+        fields = JSON.parse(raw || "{}") || {};
+      } else {
+        const params = new URLSearchParams(raw);
+        fields = Object.fromEntries(params.entries());
+      }
     }
-  } catch {
+  } catch (err) {
+    console.error("[WA_REDIRECT_PARSE_ERROR]", err);
     return NextResponse.json({ ok: false, error: "Invalid form payload" }, { status: 400 });
   }
 
   const customerName = String(fields.customerName || "Customer").trim().slice(0, 100);
   const phone = cleanPhone10(fields.phone || "");
   const jars = Math.max(1, Math.min(2000, Math.round(Number(fields.jars || 1))));
+  const rawId = String(fields.id || "").replace(/^#+/, "").trim().toUpperCase();
+  const id = rawId || `PA-${Date.now().toString().slice(-4)}`;
+
+  console.log("[WA_REDIRECT_HIT]", { id, phone, jars });
   const amount = Math.max(0, Math.round(Number(fields.amount || 0)));
   const address = String(fields.address || "Balidih").trim().slice(0, 240);
   const landmark = String(fields.landmark || "").trim().slice(0, 240);
@@ -79,8 +91,6 @@ export async function POST(request) {
     .toUpperCase()
     .replace(/[^A-Z0-9_-]/g, "")
     .slice(0, 24);
-  const rawId = String(fields.id || "").replace(/^#+/, "").trim().toUpperCase();
-  const id = rawId || `PA-${Date.now().toString().slice(-4)}`;
 
   let savedOrder = {
     id,
@@ -101,11 +111,17 @@ export async function POST(request) {
   };
 
   if (customerName.length >= 2 && /^[6-9]\d{9}$/.test(phone)) {
-    const saved = await saveCanonicalOrder(savedOrder);
-    if (!saved.ok) {
-      return NextResponse.json({ ok: false, error: saved.error || "Failed to save order" }, { status: 502 });
+    try {
+      const saved = await saveCanonicalOrder(savedOrder);
+      if (!saved.ok) {
+        console.error("[WA_REDIRECT_SAVE_ERROR]", saved.error);
+        return NextResponse.json({ ok: false, error: saved.error || "Failed to save order" }, { status: 502 });
+      }
+      savedOrder = saved.order;
+    } catch (err) {
+      console.error("[WA_REDIRECT_SAVE_ERROR]", err);
+      return NextResponse.json({ ok: false, error: "Failed to save order" }, { status: 502 });
     }
-    savedOrder = saved.order;
 
     if (!saved.duplicate && referralCode) {
       const [snap, ordersRes] = await Promise.all([

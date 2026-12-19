@@ -70,9 +70,24 @@ export default function SiteModals() {
                 <button type="button" className="btn btn-gateway-pay btn-block btn-lg" id="payOnlineGatewayBtn" data-i18n="slip_pay_online_btn">
                   💳 Pay Online Now (Instant Verified UPI)
                 </button>
-                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="confirmSlipWaBtn" data-i18n="slip_wa_cash_btn">
-                  💬 Cash / WhatsApp Pe Order Confirm Karein
-                </a>
+                <form id="confirmSlipWaForm" method="POST" action="/api/orders/whatsapp-redirect" style={{ width: "100%" }}>
+                  <input type="hidden" name="id" />
+                  <input type="hidden" name="customerName" />
+                  <input type="hidden" name="phone" />
+                  <input type="hidden" name="mode" />
+                  <input type="hidden" name="modeLabel" />
+                  <input type="hidden" name="address" />
+                  <input type="hidden" name="landmark" />
+                  <input type="hidden" name="slot" />
+                  <input type="hidden" name="gpsLink" />
+                  <input type="hidden" name="jars" />
+                  <input type="hidden" name="amount" />
+                  <input type="hidden" name="paymentMethod" />
+                  <input type="hidden" name="referralCode" />
+                  <button type="submit" className="btn btn-whatsapp-cta btn-block" id="confirmSlipWaBtn" data-i18n="slip_wa_cash_btn">
+                    💬 Cash / WhatsApp Pe Order Confirm Karein
+                  </button>
+                </form>
                 <button type="button" className="btn btn-outline btn-block btn-sm" id="editOrderSlipBtn" data-i18n="slip_edit_btn">
                   ✏️ Details Badlein
                 </button>
@@ -337,16 +352,28 @@ export default function SiteModals() {
               </div>
 
               <div className="voice-result-actions">
-                <a
-                  href="#"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-whatsapp-cta btn-block"
-                  id="voiceConfirmWaBtn"
-                  data-i18n="voice_confirm_wa_btn"
-                >
-                  💬 Confirm &amp; Send on WhatsApp
-                </a>
+                <form id="voiceConfirmWaForm" method="POST" action="/api/orders/whatsapp-redirect" style={{ width: "100%" }}>
+                  <input type="hidden" name="id" />
+                  <input type="hidden" name="customerName" />
+                  <input type="hidden" name="phone" />
+                  <input type="hidden" name="mode" />
+                  <input type="hidden" name="modeLabel" />
+                  <input type="hidden" name="address" />
+                  <input type="hidden" name="jars" />
+                  <input type="hidden" name="amount" />
+                  <input type="hidden" name="paymentMethod" />
+                  <input type="hidden" name="orderSource" />
+                  <input type="hidden" name="referralCode" />
+                  <input type="hidden" name="waText" />
+                  <button
+                    type="submit"
+                    className="btn btn-whatsapp-cta btn-block"
+                    id="voiceConfirmWaBtn"
+                    data-i18n="voice_confirm_wa_btn"
+                  >
+                    💬 Confirm &amp; Send on WhatsApp
+                  </button>
+                </form>
                 <button type="button" className="btn btn-outline btn-block btn-sm" id="voiceReRecordBtn" data-i18n="voice_rerecord_btn">
                   🎤 Dobara Bolein
                 </button>

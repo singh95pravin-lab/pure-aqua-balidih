@@ -73,9 +73,23 @@ export default function BulkAndTempoSections() {
                   </div>
                 </div>
       
-                <a href="#" target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp-cta btn-block" id="bulkSlipWaBtn" data-i18n="bulk_wa_btn">
-                  💬 WhatsApp Pe Date &amp; Rate Confirm Karein
-                </a>
+                <form id="bulkSlipWaForm" method="POST" action="/api/orders/whatsapp-redirect" style={{ width: "100%" }}>
+                  <input type="hidden" name="id" />
+                  <input type="hidden" name="customerName" />
+                  <input type="hidden" name="phone" />
+                  <input type="hidden" name="mode" />
+                  <input type="hidden" name="modeLabel" />
+                  <input type="hidden" name="address" />
+                  <input type="hidden" name="slot" />
+                  <input type="hidden" name="jars" />
+                  <input type="hidden" name="amount" />
+                  <input type="hidden" name="paymentMethod" />
+                  <input type="hidden" name="orderSource" />
+                  <input type="hidden" name="waText" />
+                  <button type="submit" className="btn btn-whatsapp-cta btn-block" id="bulkSlipWaBtn" data-i18n="bulk_wa_btn">
+                    💬 WhatsApp Pe Date &amp; Rate Confirm Karein
+                  </button>
+                </form>
                 <p className="bulk-advance-note" data-i18n="bulk_advance_note">⚠️ Shaadi/Party ki pakki booking sirf Advance (UPI/Cash) ke baad hi confirm hogi.</p>
                 </div>
               </div>

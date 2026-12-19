@@ -1848,10 +1848,30 @@ import {
     if (closeOrderSlipBtn) closeOrderSlipBtn.addEventListener('click', closeOrderSlipModal);
     if (editOrderSlipBtn) editOrderSlipBtn.addEventListener('click', closeOrderSlipModal);
     if (orderSlipBackdrop) orderSlipBackdrop.addEventListener('click', closeOrderSlipModal);
-    if (confirmSlipWaBtn) {
-      confirmSlipWaBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        finalizeSlipOrder(null, { useServerRedirect: true });
+    const confirmSlipWaForm = document.getElementById('confirmSlipWaForm');
+    if (confirmSlipWaForm) {
+      confirmSlipWaForm.addEventListener('submit', () => {
+        if (!pendingDraftOrder) return;
+        const { order } = pendingDraftOrder;
+        const meta = order._rawMeta || {};
+        saveLastOrder({
+          name: meta.name || order.customerName,
+          phone: meta.phone || order.phone,
+          area: meta.area || 'Balidih Basti',
+          jars: meta.jars || order.jars,
+          locMode: meta.locMode || 'home',
+          gpsLink: meta.gpsLink || '',
+          landmark: meta.landmark || '',
+          altPhone: meta.altPhone || '',
+          paymentMethod: meta.paymentMethod || order.paymentMethod,
+          instruction: meta.instruction || deliveryInstruction,
+          mode: meta.mode || order.mode
+        });
+        try { localStorage.setItem(COOLDOWN_KEY, String(Date.now())); } catch (_) {}
+        const copy = { ...order };
+        delete copy._rawMeta;
+        orders.unshift(copy);
+        saveOrders();
       });
     }
     if (payOnlineGatewayBtn) payOnlineGatewayBtn.addEventListener('click', startOnlinePaymentGateway);
@@ -2228,11 +2248,33 @@ import {
     openOrderSlipModal(order, waUrl);
   }
 
+  function populateHiddenFormFields(formEl, fields) {
+    if (!formEl) return;
+    Object.entries(fields || {}).forEach(([k, v]) => {
+      const inp = formEl.elements ? formEl.elements.namedItem(k) : null;
+      if (inp) inp.value = v === undefined || v === null ? '' : String(v);
+    });
+  }
+
   function openOrderSlipModal(order, waUrl) {
     if (!orderSlipModal || !orderSlipBackdrop) return;
     if (slipOrderIdBadge) slipOrderIdBadge.textContent = `#${order.id}`;
     if (slipTotalAmount) slipTotalAmount.textContent = `₹${order.amount.toLocaleString('en-IN')}`;
-    if (confirmSlipWaBtn) confirmSlipWaBtn.href = waUrl;
+    populateHiddenFormFields(document.getElementById('confirmSlipWaForm'), {
+      id: order.id,
+      customerName: order.customerName,
+      phone: order.phone,
+      mode: order.mode,
+      modeLabel: order.modeLabel,
+      address: order.address,
+      landmark: order.landmark,
+      slot: order.slot,
+      gpsLink: order.gpsLink,
+      jars: order.jars,
+      amount: order.amount,
+      paymentMethod: order._rawMeta?.paymentMethod || order.paymentMethod || 'Cash on Delivery',
+      referralCode: activeReferralCode || '',
+    });
 
     const meta = order._rawMeta;
     const locSummary =
@@ -2750,7 +2792,21 @@ import {
         `Function ki Tareekh: ${dateVal}`,
         `Kripya advance & date confirm karein.`
       ];
-      bulkSlipWaBtn.href = `https://wa.me/91${cfg.phone}?text=${encodeURIComponent(slipLines.join('\n'))}`;
+      const lastBulk = loadLastOrder();
+      populateHiddenFormFields(document.getElementById('bulkSlipWaForm'), {
+        id: `PA-${Date.now().toString().slice(-4)}`,
+        customerName: (custNameInput && custNameInput.value.trim()) || (lastBulk && lastBulk.name) || 'Bulk Inquiry',
+        phone: (custPhoneInput && custPhoneInput.value.trim()) || (lastBulk && lastBulk.phone) || '',
+        mode: 'bulk',
+        modeLabel: 'Bulk Calculator',
+        address: (custColonySelect && custColonySelect.value) || (lastBulk && lastBulk.area) || 'Balidih',
+        slot: dateVal,
+        jars: qty,
+        amount: finalPrice,
+        paymentMethod: 'Advance / Inquiry',
+        orderSource: 'bulk_calculator',
+        waText: slipLines.join('\n'),
+      });
     }
 
     refreshBulkCalculatorFn = () => updateBulkCalc(bulkCalcInput.value || getSiteConfig().bulkDiscountMinJars);
@@ -2972,22 +3028,16 @@ import {
         }
       }
 
-      if (confirmWaBtn) {
-        confirmWaBtn.href = buildVoiceWaHref(currentText);
-      }
-    }
-
-    if (confirmWaBtn) {
-      confirmWaBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        const spoken = transcriptInput ? transcriptInput.value : '';
+      const voiceForm = document.getElementById('voiceConfirmWaForm');
+      if (voiceForm) {
+        const spoken = String(currentText || '').trim();
         const details = extractVoiceOrderDetails(spoken);
         const last = loadLastOrder();
         const phone = (custPhoneInput && custPhoneInput.value.trim()) || (last && last.phone) || '';
         const name = (custNameInput && custNameInput.value.trim()) || (last && last.name) || 'Voice Customer';
         const cfg = getSiteConfig();
         const qty = details.qty || 1;
-        submitServerWhatsAppRedirectForm({
+        populateHiddenFormFields(voiceForm, {
           id: `PA-${Date.now().toString().slice(-4)}`,
           customerName: name,
           phone,
@@ -3001,7 +3051,7 @@ import {
           referralCode: activeReferralCode || '',
           waText: spoken ? `Namaste ${cfg.ownerName} ji! Voice Order: ${spoken}` : '',
         });
-      });
+      }
     }
 
     function setVoiceView(viewName) {
